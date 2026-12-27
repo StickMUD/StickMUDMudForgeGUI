@@ -64,8 +64,9 @@ def layout():
         return {"id": name, "x": x, "y": y, "width": w, "height": h, "isVisible": True, "userHidden": False, "zIndex": 1,
                 "tile": {"cell": cell, "column": column, "order": order, "colShare": wide, "rowShare": high}}
 
-    def hidden(name):
-        return {"id": name, "x": 60, "y": 60, "width": 350, "height": 300, "isVisible": False, "userHidden": True, "zIndex": 1}
+    # These have a place too: MudForge fits the windows to the screen only when each of its own has one.
+    def hidden(name, cell, column, order, wide, high):
+        return {**tile(name, cell, column, order, wide, high, 60, 60, 350, 300), "isVisible": False, "userHidden": True}
 
     return {"widgetPositions": [
         tile("terminal", "left-top", 0, 0, 0.5, 0.88, 0, 0, 798, 714),
@@ -74,7 +75,9 @@ def layout():
         tile("map", "right-top", 2, 0, 0.26, 0.45, 1188, 0, 412, 364),
         tile(widget_id("chat"), "right-bottom", 2, 1, 0.26, 0.55, 1188, 368, 412, 446),
         # The windows of this package show the same and more.
-        hidden("group"), hidden("chat"), hidden("status"),
+        hidden("group", "middle", 1, 1, 0.24, 0.3),
+        hidden("chat", "right-bottom", 2, 2, 0.26, 0.3),
+        hidden("status", "left-bottom", 0, 2, 0.5, 0.12),
     ], "mobileWidgetPositions": [], "widgetSettings": {}, "layoutPresets": []}
 
 
@@ -103,9 +106,11 @@ def main():
     manifest = [{"id": ID, "name": "StickMUD", "version": version, "author": "Tamarindo@StickMUD", "description": DESCRIPTION,
                  "files": sorted(set(files) - {"main.lua"})}]
     package = {"formatVersion": 1, "packageId": "pkg:stickmud", "name": "StickMUD", "version": version, "description": DESCRIPTION,
-               "author": "Tamarindo@StickMUD", "homepage": "https://www.stickmud.com", "contents": ["plugins", "layout"], "plugins": [ID]}
+               "author": "Tamarindo@StickMUD", "homepage": "https://www.stickmud.com", "contents": ["plugins", "layout", "settings"], "plugins": [ID]}
     entries = {"package.json": json.dumps(package, indent=2), "plugins/manifest.json": json.dumps(manifest, indent=2),
-               "layout.json": json.dumps(layout(), indent=2), f"plugins/{ID}.lua": files["main.lua"]}
+               "layout.json": json.dumps(layout(), indent=2),
+               # Version 1.0.0 made MudForge turn this off.
+               "settings.json": json.dumps({"appSettings": {"dynamicWidgetLayout": True}}, indent=2), f"plugins/{ID}.lua": files["main.lua"]}
     entries.update({f"plugins/{ID}/{name}": text for name, text in files.items() if name != "main.lua"})
     path = dist / f"stickmud-mudforge-{version}.mfp"
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as bundle:

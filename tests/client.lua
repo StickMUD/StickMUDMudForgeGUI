@@ -90,7 +90,33 @@ local function client(options)
       end
     end
   end
-  function world.showWidget(key, visible) c.widgets[key].visible = visible end
+  -- What the player closed opens only by force.
+  function world.showWidget(key, force)
+    local widget = c.widgets[key]
+    widget.visible, widget.closed = force or not widget.closed, not force and widget.closed
+  end
+  function world.hideWidget(key, force)
+    c.widgets[key].visible, c.widgets[key].closed = false, force or c.widgets[key].closed
+  end
+  function world.getWidgetProperty(key, name)
+    return c.widgets[key][name]
+  end
+  if not options.noToolbar then
+    function world.toolbarArea(name, made)
+      local bar = { items = {}, sets = 0 }
+      c.toolbars = c.toolbars or {}
+      c.toolbars[name] = { made = made, items = bar.items, bar = bar }
+      function bar.toggle(key, item) bar.items[key] = item return true end
+      function bar.set(key, value)
+        bar.sets = bar.sets + 1
+        for option, one in pairs(type(value) == "table" and value or { on = value }) do
+          bar.items[key][option] = one
+        end
+        return true
+      end
+      return bar
+    end
+  end
 
   c.world = world
 
@@ -140,6 +166,19 @@ local function client(options)
   function c.say(name, event, data)
     c.widgets[name].hear({ event = event, data = data or {} })
     c.advance(0)
+  end
+
+  -- The switch has changed before the plugin hears of it, and goes back when it answers false.
+  function c.press(name)
+    local item = c.toolbars.windows.items[name]
+    item.on = not item.on
+    if item.click(item.on) == false then
+      item.on = not item.on
+    end
+  end
+
+  function c.close(name)
+    c.world.hideWidget(c.widgets[name].id, true)
   end
 
   function c.ready(name)

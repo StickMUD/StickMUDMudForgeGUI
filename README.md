@@ -9,10 +9,15 @@ the game's data.
 
 Connect to StickMUD with MudForge. The game offers the GUI, and MudForge asks whether to install it.
 
-The GUI brings its own arrangement of the windows. MudForge keeps the one you had, and puts it back when you uninstall
-the package.
+The GUI brings its own arrangement of the windows, which fits itself to the size of MudForge. MudForge keeps the one you
+had, and puts it back when you uninstall the package.
+
+After an update, restart MudForge, or reload the page in a browser. Until then it runs the version before.
 
 ## Making it yours
+
+On a computer, **Panels**, **Chat** and **Vitals** in the bar at the bottom show and hide the windows, also one that you
+closed with its cross. To move the buttons or take them off, right-click the bar and choose **Customize toolbar…**.
 
 Type these in the game:
 
