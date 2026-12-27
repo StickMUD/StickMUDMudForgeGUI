@@ -45,7 +45,7 @@ Build the package and run the tests, with Python 3 and Lua 5.1:
 
 1. Change `VERSION`.
 2. Build with the folder that the file will be downloaded from:
-   `python3 tools/build.py https://github.com/StickMUD/StickMUDMudforgeGUI/releases/download/<version>`
+   `python3 tools/build.py https://github.com/StickMUD/StickMUDMudForgeGUI/releases/download/<version>`
 3. Publish `dist/stickmud-mudforge-<version>.mfp` as a release with that version as its tag.
 4. Put the version, the address and the sha256 from `dist/offer.json` in `src/include/gmcp_defs.h` of StickMUD. MudForge
    refuses a file whose sha256 differs, and the game offers nothing while the sha256 is empty.
