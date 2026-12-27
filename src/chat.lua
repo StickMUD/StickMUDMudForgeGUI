@@ -1,0 +1,218 @@
+StickMUD.chat = StickMUD.chat or {}
+
+local chat = StickMUD.chat
+local boards, bus, settings, state, typing = StickMUD.boards, StickMUD.bus, StickMUD.settings, StickMUD.state,
+  StickMUD.typing
+
+-- How many lines a tab shows at most, and how long the game takes replies to a line.
+local most, replyTime = 200, 3600
+
+local tabs = {
+  { id = "all", title = "All", empty = "Nobody has said anything yet. What people say to you and on your channels shows"
+    .. " here." },
+  { id = "guild", title = "Guild", empty = "What your guild says on its channel shows here." },
+  { id = "clan", title = "Clan", empty = "What your clan says on its channel shows here." },
+  { id = "tells", title = "Tells", empty = "What others tell you, and what you tell them, shows here." },
+  { id = "local", title = "Local", empty = "What people say in the room with you shows here." },
+  { id = "party", title = "Party", empty = "What your party says shows here." },
+}
+
+local tints = { guild = "spirit", clan = "earth", party = "earth", tells = "water", ["local"] = "ink" }
+
+local board = { name = "chat", kind = "chat" }
+local unread, lines, serial = {}, {}, 0
+
+local function exists(id)
+  if id == "guild" then
+    return state.status.guild ~= nil
+  elseif id == "party" then
+    return state.party ~= nil
+  end
+  return state.chat[id] ~= nil
+end
+
+-- The player's choice stays saved while its tab is not there.
+local function front()
+  local chosen = settings.get("chatTab")
+  return exists(chosen) and chosen or "all"
+end
+
+-- ---- What a line says -------------------------------------------------------------------------------------------
+
+-- How the game begins a line on each channel, up to the talker or what follows.
+local leads = {
+  "^/%*.-%*/", "^[%[{<][^%]}>]*[%]}>]:?", "^@[^ ]-@", "^@%a+%-", "^Ninja >>", "^Ninja <K>", "^Fighter Officer <%+%+>",
+  "^Fighter ==", "^%+<[%a ]+>%+", "^%+%a+%+", "^%*=%a+=%*", "^%(tell%)",
+}
+-- What still belongs to the lead after the name, as in "[Newbie Tam]" and "Genin Rina > Ninja >>".
+local closings = { "^[%]}>%+=%*]+", "^ > Ninja >>", "^ <K>", "^ %[Council%]" }
+local noReplies = { broadcast = true, event = true, info = true, kingdom = true, mort = true, Party = true }
+
+local function endOf(patterns, text, from)
+  for _, pattern in ipairs(patterns) do
+    local _, last = text:sub(from):find(pattern)
+    if last then
+      return from + last - 1
+    end
+  end
+  return from - 1
+end
+
+-- Not every line names its talker apart: the player's emotes, socials and reactions do so in the text, or say "You".
+local function isOwn(line)
+  local who = line.who
+  if not who then
+    local words = line.text:sub(endOf(leads, line.text, 1) + 1):gsub("^:+[%w_+-]+: ", ""):gsub("^[^A-Za-z]+", "")
+    if words:find("^You ") then
+      return true
+    end
+    who = words:match("^([A-Za-z]+) ") or ""
+  end
+  return state.lower(who) == state.chatOwner
+end
+
+-- Where the talker's name is in a line, or nil. The game writes the name after the channel's, but not always: some
+-- talkers are hidden, and then a name in what is said must not give them away.
+local function findName(line)
+  local from = 1
+  while line.who do
+    local first, last = line.text:find(line.who, from, true)
+    if not first or line.tab ~= "party" and line.text:sub(1, first - 1):find("%w: ") then
+      return
+    elseif not (line.who:find("%a$") and line.text:sub(last + 1, last + 1):find("%a")) then
+      return first, last
+    end
+    from = last + 1
+  end
+end
+
+local function canTalk(line)
+  -- The command mort only calls for help, and takes no words.
+  if not line.command or line.channel == "mort" then
+    return false
+  end
+  for _, channel in ipairs(state.channels) do
+    if channel.name == line.channel then
+      return not channel.caption:find("listen only", 1, true)
+    end
+  end
+  return true
+end
+
+-- The command that answers a line, or nil. A game that gives no ids finds the talker's last line by the name.
+local function replyTo(line)
+  local target = line.replyId
+  if not target and findName(line) and not line.game.givesIds and canTalk(line) and not noReplies[line.channel] then
+    target = line.who:match("^[A-Za-z]+$")
+  end
+  if target and line.channel:find("^[@&]?[A-Za-z0-9_-]+$") then
+    return "channel " .. line.channel .. " reply " .. target
+  end
+end
+
+-- The line as the page draws it: what comes before the name, the name, what still belongs to it, and the rest.
+local function shown(line)
+  serial = serial + 1
+  local id, text = "l" .. serial, line.text
+  lines[id] = line
+  lines["l" .. serial - 2 * most] = nil
+  local first, last = findName(line)
+  local made = { id = id, tint = tints[line.tab] or "or", talk = canTalk(line) or nil, reply = replyTo(line) and true or nil,
+    time = settings.get("times") and os.date("%H:%M", line.time) or nil }
+  if first then
+    local closed = endOf(closings, text, last + 1)
+    made.before, made.who, made.after = text:sub(1, first - 1), line.who, text:sub(last + 1, closed)
+    last = closed
+  else
+    last = endOf(leads, text, 1)
+    if last == 0 and line.tab == "tells" then
+      last = text:find(":", 1, true) or 0
+    end
+    made.before = text:sub(1, last)
+  end
+  made.text = text:sub(last + 1)
+  return made
+end
+
+-- ---- The window -------------------------------------------------------------------------------------------------
+
+local function drawTabs()
+  local list = {}
+  for _, tab in ipairs(tabs) do
+    if exists(tab.id) then
+      local count = unread[tab.id] or 0
+      list[#list + 1] = { id = tab.id, title = tab.title, note = count > 0 and tostring(count) or nil }
+    end
+  end
+  boards.send(board, { t = "tabs", tabs = list, front = front() })
+end
+
+function board.draw()
+  local id, made, empty = front(), {}, nil
+  local all = state.chat[id]
+  for i = math.max(#all - most + 1, 1), #all do
+    made[#made + 1] = shown(all[i])
+  end
+  for _, tab in ipairs(tabs) do
+    empty = tab.id == id and tab.empty or empty
+  end
+  unread[id], board.drawn = nil, id
+  drawTabs()
+  boards.send(board, { t = "lines", lines = made, fresh = true, empty = empty })
+end
+
+local function press(id, what)
+  local line = lines[id]
+  if not line then
+    return
+  elseif what == "who" and line.who then
+    StickMUD.card.open(line.who)
+  elseif what == "talk" and canTalk(line) then
+    typing.lead(line.command)
+  elseif what == "reply" and StickMUD.timers.now() - line.time >= replyTime then
+    echo("No reply: that line is over an hour old.", "#ffaa55")
+  elseif what == "reply" and replyTo(line) then
+    typing.lead(replyTo(line))
+  end
+end
+
+function board.hear(event, data)
+  if event == "tab" then
+    settings.set("chatTab", tostring(data.id))
+    board.draw()
+  elseif event == "line" then
+    press(tostring(data.id), data.what)
+  end
+end
+
+function chat.start()
+  local size = getWindowSize()
+  boards.open(board, "StickMUD chat", { x = math.max(size.width - 400, 0), y = 80 + math.max(math.floor(size.height * 0.45),
+    260), w = 380, h = math.max(math.floor(size.height * 0.35), 200) })
+  bus.on("chat", "chat", function(tab, line)
+    if not line then
+      unread = {}
+      board.draw()
+    elseif tab == front() then
+      boards.send(board, { t = "lines", lines = { shown(line) }, most = most })
+    elseif not isOwn(line) then
+      unread[tab] = (unread[tab] or 0) + 1
+      drawTabs()
+    end
+  end)
+  -- A tab may come or go with the guild and the party.
+  local function changed()
+    if front() ~= board.drawn then
+      board.draw()
+    else
+      drawTabs()
+    end
+  end
+  bus.on("status", "chat", changed)
+  bus.on("party", "chat", changed)
+  bus.on("settings", "chat", function(key)
+    if key == "times" then
+      board.draw()
+    end
+  end)
+end

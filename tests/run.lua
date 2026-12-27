@@ -1,0 +1,263 @@
+-- lua5.1 tests/run.lua, after tools/build.py
+package.path = "tests/?.lua;" .. package.path
+local fixtures, scene, client = require("fixtures"), require("scene"), require("client")
+local passed, failed = 0, 0
+
+local function show(value)
+  return type(value) == "table" and require("json").encode(value) or tostring(value)
+end
+local function eq(got, wanted, what)
+  if show(got) ~= show(wanted) then
+    error(string.format("%s: got %s, wanted %s", what or "value", show(got), show(wanted)), 2)
+  end
+end
+local function test(name, fn)
+  local done, problem = xpcall(fn, debug.traceback)
+  passed, failed = passed + (done and 1 or 0), failed + (done and 0 or 1)
+  if not done then
+    print("FAILED " .. name .. "\n  " .. problem)
+  end
+end
+local function quiet(c)
+  eq(c.logged, {}, "what was logged")
+end
+local function find(rows, text)
+  for _, row in ipairs(rows) do
+    if row.text == text or row.name == text then
+      return row
+    end
+  end
+  error("no row " .. text .. " in " .. show(rows), 2)
+end
+local function count(list, start)
+  local found = 0
+  for _, one in ipairs(list) do
+    found = found + (one:sub(1, #start) == start and 1 or 0)
+  end
+  return found
+end
+
+test("the game is asked for its messages once GMCP is there, on every connection", function()
+  local c = client()
+  c.load()
+  eq(#c.gmcpSent, 0, "sent before a connection")
+  c.connect()
+  eq(#c.gmcpSent, 0, "sent before GMCP")
+  c.receive("Char.Name", { name = "Rowena", fullname = "Rowena" })
+  c.receive("Char.Vitals", fixtures["Char.Vitals"])
+  eq(count(c.gmcpSent, "Core.Supports.Add ["), 1, "declarations")
+  c.disconnect()
+  c.connect()
+  c.receive("Core.Hello", {})
+  eq(count(c.gmcpSent, "Core.Supports.Add ["), 2, "declarations")
+  quiet(c)
+end)
+
+test("installed in mid-session, it asks at once and not again at the next message", function()
+  local c = client()
+  c.session = { connected = true }
+  c.load()
+  c.receive("Char.Vitals", fixtures["Char.Vitals"])
+  eq(count(c.gmcpSent, "Core.Supports.Add ["), 1, "declarations")
+end)
+
+test("every panel draws in a busy session, and with nothing", function()
+  for _, make in ipairs({ scene.busy, scene.signIn, function()
+    local c = client()
+    c.load()
+    return c
+  end }) do
+    local c = make()
+    local tabs = c.last("panels", "tabs").tabs
+    eq(#tabs, 9, "panels")
+    for _, tab in ipairs(tabs) do
+      c.say("panels", "tab", { id = tab.id })
+      local view = c.last("panels", "view", tab.id)
+      assert(view, "no view of " .. tab.id)
+      local front
+      for _, message in ipairs(c.widgets.panels.messages) do
+        front = message.t == "tabs" and message.front or front
+        assert(message.t ~= "view" or message.panel == front, "a view that the page leaves out")
+      end
+      eq(c.last("panels", "tabs").front, tab.id, "front")
+      c.advance(3)
+    end
+    quiet(c)
+  end
+end)
+
+test("a click on a thing sends its command, and a drop asks first", function()
+  local c = scene.busy()
+  local view = c.last("panels", "view", "room").view
+  local torch = find(view.rows, "A torch")
+  eq(torch.right, "×2")
+  eq(torch.actions[2].text, "Get")
+  c.say("panels", "call", { id = torch.actions[2].call })
+  eq(c.sent[#c.sent], "\\get " .. string.format("%040x", 2))
+  c.say("panels", "tab", { id = "bag" })
+  local bread = find(c.last("panels", "view", "bag").view.rows, "A loaf of bread")
+  local before = #c.sent
+  for _, action in ipairs(bread.actions) do
+    if action.text == "Drop" then
+      c.say("panels", "call", { id = action.call })
+    end
+  end
+  eq(#c.sent, before, "sent before the answer")
+  local question = c.last("panels", "confirm")
+  eq(question.question, "Drop a loaf of bread?")
+  c.say("panels", "call", { id = question.call })
+  eq(c.sent[#c.sent], "\\drop " .. string.format("%040x", 14))
+  quiet(c)
+end)
+
+test("a click made on the drawing before still works, an older or unknown one does nothing", function()
+  local c = scene.busy()
+  local old = find(c.last("panels", "view", "room").view.rows, "A torch").actions[1].call
+  c.receive("Room.AddPlayer", { name = "tam", fullname = "Tam" })
+  c.advance(0)
+  local before = #c.sent
+  c.say("panels", "call", { id = old })
+  eq(#c.sent, before + 1)
+  for i = 1, 2 do
+    c.receive("Room.AddPlayer", { name = "tam" .. ("a"):rep(i), fullname = "Tam" })
+    c.advance(0)
+  end
+  c.say("panels", "call", { id = old })
+  c.say("panels", "call", { id = "c99999" })
+  c.say("panels", "call", {})
+  eq(#c.sent, before + 1)
+end)
+
+test("the room shows its exits, which walk", function()
+  local c = scene.busy()
+  local room = c.last("panels", "view", "room").view.room
+  assert(room.exits[1], "no exits")
+  c.say("panels", "call", { id = room.exits[1].call })
+  eq(c.sent[#c.sent], "\\" .. room.exits[1].text)
+end)
+
+test("the players can be searched", function()
+  local c = scene.busy()
+  c.say("panels", "tab", { id = "players" })
+  c.say("panels", "input", { panel = "players", text = "bob" })
+  local view = c.last("panels", "view", "players").view
+  eq(#view.rows, 1)
+  eq(view.input.value, "bob")
+  c.say("panels", "input", { panel = "players", text = "" })
+  assert(#c.last("panels", "view", "players").view.rows > 60)
+end)
+
+test("a player's card shows their flair, and tells", function()
+  local c = scene.busy()
+  c.say("panels", "tab", { id = "players" })
+  c.say("panels", "call", { id = find(c.last("panels", "view", "players").view.rows, "Bob").call })
+  local card = c.last("panels", "card").card
+  eq(card.name, "Bob")
+  eq(card.who, "Level 88 elf mage")
+  eq(card.band, "fire")
+  assert(card.frame:find("frames/stars.png", 1, true) and card.scene:find("scenes/earth.jpg", 1, true))
+  c.say("panels", "tell", { text = " hello\nthere " })
+  eq(c.sent[#c.sent], "\\tell bob hello there")
+  c.receive("Game.Players.Info", { name = "bob", level = 88, race = "elf", guild = "mage", gender = "male", kingdom = "Tristeza",
+    deity = "boccob", clan = "lantern", clan_name = "The Lanternwrights", age = "41d 6h", alignment = "good" })
+  c.advance(0)
+  local facts = c.last("panels", "card").card.facts
+  eq(facts[1].word, "Kingdom")
+  c.say("panels", "call", { id = facts[1].call })
+  eq(c.sent[#c.sent], "\\kingdoms Tristeza")
+  c.say("panels", "closeCard")
+  eq(c.last("panels", "card").card, nil)
+  local before = #c.sent
+  c.say("panels", "tell", { text = "too late" })
+  eq(#c.sent, before)
+  quiet(c)
+end)
+
+test("the chat splits lines, answers them, and counts what is unread", function()
+  local c = scene.busy()
+  local all = {}
+  for _, message in ipairs(c.widgets.chat.messages) do
+    for _, line in ipairs(message.t == "lines" and message.lines or {}) do
+      all[#all + 1] = line
+    end
+  end
+  local line = find((function()
+    for _, one in ipairs(all) do one.name = one.who end
+    return all
+  end)(), "Bob")
+  eq(line.before, "{CHAT} ")
+  eq(line.text, ": is <b>anyone</b> up for the swamp?")
+  c.say("chat", "line", { id = line.id, what = "talk" })
+  eq(c.prompts[#c.prompts], "chat ")
+  c.say("chat", "line", { id = line.id, what = "reply" })
+  eq(c.prompts[#c.prompts], "channel chat reply Bob ")
+  c.say("chat", "line", { id = line.id, what = "who" })
+  eq(c.last("chat", "card").card.name, "Bob")
+  c.say("chat", "tab", { id = "tells" })
+  eq(#c.last("chat", "lines").lines, 1)
+  c.receive("Comm.Channel.Text", { text = "{CHAT} Bob: hello?", talker = "Bob", channel = "chat" })
+  c.advance(0)
+  eq(c.last("chat", "tabs").tabs[1].note, "1")
+  c.advance(3601)
+  local before = #c.prompts
+  c.say("chat", "line", { id = line.id, what = "reply" })
+  eq(#c.prompts, before)
+  quiet(c)
+end)
+
+test("the vitals show the enemy and the effects, and count down", function()
+  local c = scene.busy()
+  local seen = c.last("vitals", "vitals")
+  eq(#seen.bars, 4)
+  eq(seen.bars[4].word, "Swamp troll")
+  eq(seen.bars[4].text, "in bad shape")
+  eq(seen.bars[4].part, 0.2)
+  c.advance(5)
+  eq(c.last("vitals", "values").values[string.format("%040x", 91)], "1m 30s")
+  c.disconnect()
+  assert(c.last("vitals", "vitals").note, "no word on the connection")
+  quiet(c)
+end)
+
+test("the settings stay, and wrong ones get the help", function()
+  local c = scene.busy()
+  c.type("gui theme day")
+  eq(c.last("panels", "look").mode, "day")
+  c.type("gui text 18")
+  eq(c.last("chat", "look").size, 18)
+  c.type("gui second on")
+  c.ready("panels2")
+  assert(c.last("panels2", "view", "players"))
+  local again = client({ saved = c.saved })
+  again.load()
+  eq(again.last("panels", "look"), { t = "look", mode = "day", size = 18 })
+  assert(again.widgets.panels2)
+  again.type("gui second off")
+  eq(again.widgets.panels2, nil)
+  local before = #again.echoed
+  again.type("gui text 99")
+  eq(#again.echoed, before + 5)
+  eq(again.last("panels", "look").size, 18)
+  quiet(c)
+  quiet(again)
+end)
+
+test("saved settings of a wrong type are left out", function()
+  local c = client({ saved = { settings = { theme = 5, textSize = "big", second = "yes", times = true, main = "nothing" } } })
+  c.load()
+  eq(c.last("panels", "look"), { t = "look", mode = "night", size = 14 })
+  eq(c.world.StickMUD.settings.get("times"), true)
+  eq(c.last("panels", "tabs").front, "room")
+  quiet(c)
+end)
+
+test("nothing goes to the game before the sign-in", function()
+  local c = client()
+  c.load()
+  c.world.StickMUD.typing.press("look")
+  c.world.StickMUD.typing.press("look\nquit")
+  eq(#c.sent, 0)
+end)
+
+print(string.format("%d passed, %d failed", passed, failed))
+os.exit(failed == 0 and 0 or 1)

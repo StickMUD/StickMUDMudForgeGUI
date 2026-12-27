@@ -1,0 +1,56 @@
+# The StickMUD GUI for MudForge
+
+Panels, gauges, a chat window and player cards for playing [StickMUD](https://www.stickmud.com) in
+[MudForge](https://mudforge.org). It is the sister of the
+[GUI for Mudlet](https://github.com/StickMUD/StickMUDMudletGUI) and shares its icons, colors and the scripts that read
+the game's data.
+
+## Installing it
+
+Connect to StickMUD with MudForge. The game offers the GUI, and MudForge asks whether to install it.
+
+The GUI brings its own arrangement of the windows. MudForge keeps the one you had, and puts it back when you uninstall
+the package.
+
+## Making it yours
+
+Type these in the game:
+
+| Command | Does |
+|---|---|
+| `gui theme day` or `gui theme night` | changes the colors |
+| `gui text 11` to `gui text 24` | changes the size of the text |
+| `gui second on` or `off` | a second window of panels |
+| `gui times on` or `off` | the time beside each line of chat |
+| `gui show` | brings the windows back |
+| `gui help` | lists these commands |
+
+`gui on` and `gui off` belong to the game: they say whether it offers a GUI at all.
+
+## Changing the code
+
+`src/main.lua` is the plugin, the other files in `src` are its modules, and `src/ui` is the page that draws each window.
+The files in `src/shared` come unchanged from the GUI for Mudlet. Do not edit them here. Fetch them again with:
+
+    python3 tools/sync.py ../StickMUDMudletGUI
+
+Build the package and run the tests, with Python 3 and Lua 5.1:
+
+    python3 tools/build.py
+    lua5.1 tests/run.lua
+
+`lua5.1 tools/preview.lua` writes `dist/preview.html`, which shows every window without MudForge.
+
+## Releasing it
+
+1. Change `VERSION`.
+2. Build with the folder that the file will be downloaded from:
+   `python3 tools/build.py https://github.com/StickMUD/StickMUDMudforgeGUI/releases/download/<version>`
+3. Publish `dist/stickmud-mudforge-<version>.mfp` as a release with that version as its tag.
+4. Put the version, the address and the sha256 from `dist/offer.json` in `src/include/gmcp_defs.h` of StickMUD. MudForge
+   refuses a file whose sha256 differs, and the game offers nothing while the sha256 is empty.
+
+## License
+
+The code and the icons are under the [MIT License](LICENSE). The pictures belong to StickMUD Entertainment, LLC, and the
+fonts are under the SIL Open Font License 1.1. [CREDITS.md](CREDITS.md) has the details.

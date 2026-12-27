@@ -1,0 +1,48 @@
+StickMUD.commands = StickMUD.commands or {}
+
+local commands = StickMUD.commands
+local settings, boards = StickMUD.settings, StickMUD.boards
+
+local help = {
+  "gui theme day, gui theme night: the colors of the panels",
+  "gui text 11 to 24: the size of the text in the panels",
+  "gui second on, gui second off: a second window with panels",
+  "gui times on, gui times off: the time in front of each line of the chat",
+  "gui show: bring back panels that were closed",
+}
+
+local function say(text)
+  echo(text, "#dfb250")
+end
+
+local function set(what, value)
+  if what == "theme" and (value == "day" or value == "night") then
+    settings.set("theme", value)
+  elseif what == "text" and tonumber(value) and tonumber(value) >= 11 and tonumber(value) <= 24 then
+    settings.set("textSize", math.floor(tonumber(value)))
+  elseif (what == "second" or what == "times") and (value == "on" or value == "off") then
+    settings.set(what, value == "on")
+  else
+    return false
+  end
+  return true
+end
+
+-- "gui on" and "gui off" are the game's own.
+function commands.start()
+  addAlias("^gui (theme|text|second|times)(?: (\\S+))?$", "", function(matches)
+    if set(matches[2]:lower(), (matches[3] or ""):lower()) then
+      say("Done.")
+    else
+      commands.help()
+    end
+  end, { name = "stickmud-gui" })
+  addAlias("^gui show$", "", boards.showAll, { name = "stickmud-gui-show" })
+  addAlias("^gui help$", "", function() commands.help() end, { name = "stickmud-gui-help" })
+end
+
+function commands.help()
+  for _, line in ipairs(help) do
+    say(line)
+  end
+end
