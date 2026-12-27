@@ -30,7 +30,9 @@ Type these in the game:
 ## Changing the code
 
 `src/main.lua` is the plugin, the other files in `src` are its modules, and `src/ui` is the page that draws each window.
-The files in `src/shared` come unchanged from the GUI for Mudlet. Do not edit them here. Fetch them again with:
+The files in `src/shared` come unchanged from the
+[GUI for Mudlet](https://github.com/StickMUD/StickMUDMudletGUI). Do not edit them here. To fetch them again, name the
+folder with your clone of that repository, for example:
 
     python3 tools/sync.py ../StickMUDMudletGUI
 
