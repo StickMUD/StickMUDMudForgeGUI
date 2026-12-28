@@ -36,7 +36,7 @@ Type these in the game:
 ## The graphical map
 
 MudForge can draw its map as a landscape that you walk through. It is off until you switch it on, once in each world:
-open the settings of the map with its cog, go to the **RPG** tab, and switch on **Graphical RPG mode**. StickMUD then
+open the settings of the map with its cog, go to **Map Style**, and choose **Graphical RPG mode**. StickMUD then
 tells the map who is in the room with you, the time and the weather, which doors are open, and what the buildings are.
 It shows only the room you are in, and only what you can see there.
 

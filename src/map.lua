@@ -11,11 +11,11 @@ end
 
 function map.help()
   if map.fed then
-    say("The graphical map is on. Its look is in the map's settings, on the RPG tab.")
+    say("The graphical map is on. Its look is in the map's settings, under Map Style.")
     return
   end
   say("MudForge can draw the map as a landscape that you walk through, with the creatures, doors and weather around you.")
-  say("Open the settings of the map with its cog, go to the RPG tab, and switch on Graphical RPG mode.")
+  say("Open the settings of the map with its cog, go to Map Style, and choose Graphical RPG mode.")
 end
 
 -- The game sends this only to a map that is in that mode.

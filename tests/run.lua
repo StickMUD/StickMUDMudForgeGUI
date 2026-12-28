@@ -339,7 +339,7 @@ test("a player whose map is graphical gets no tip, and gui map says that it is o
   c.connect()
   c.receive("Room.Info", fixtures["Room.Info"])
   c.type("gui map")
-  assert(c.echoed[#c.echoed]:find("RPG tab, and switch on", 1, true))
+  assert(c.echoed[#c.echoed]:find("Map Style, and choose", 1, true))
   c.receive("MudForge.Map.View", { range = { 1, 1 }, ents = {} })
   c.advance(60)
   eq(tips(c), 0)
@@ -347,7 +347,7 @@ test("a player whose map is graphical gets no tip, and gui map says that it is o
   assert(c.echoed[#c.echoed]:find("is on", 1, true))
   c.disconnect()
   c.type("gui map")
-  assert(c.echoed[#c.echoed]:find("RPG tab, and switch on", 1, true))
+  assert(c.echoed[#c.echoed]:find("Map Style, and choose", 1, true))
   quiet(c)
 end)
 
