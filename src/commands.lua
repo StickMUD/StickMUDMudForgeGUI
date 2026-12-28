@@ -9,6 +9,7 @@ local help = {
   "gui second on, gui second off: a second window with panels",
   "gui times on, gui times off: the time in front of each line of the chat",
   "gui show: bring back panels that were closed",
+  "gui map: how to see the map as a landscape",
 }
 
 local function say(text)
@@ -38,6 +39,7 @@ function commands.start()
     end
   end, { name = "stickmud-gui" })
   addAlias("^gui show$", "", boards.showAll, { name = "stickmud-gui-show" })
+  addAlias("^gui map$", "", function() StickMUD.map.help() end, { name = "stickmud-gui-map" })
   addAlias("^gui help$", "", function() commands.help() end, { name = "stickmud-gui-help" })
 end
 

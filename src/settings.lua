@@ -2,7 +2,7 @@ StickMUD.settings = StickMUD.settings or {}
 
 local settings = StickMUD.settings
 local defaults = { theme = "night", textSize = 14, times = false, second = false, main = "room", other = "players",
-  chatTab = "all" }
+  chatTab = "all", mapTip = false }
 
 settings.values = {}
 

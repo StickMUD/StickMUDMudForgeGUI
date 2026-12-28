@@ -28,9 +28,17 @@ Type these in the game:
 | `gui second on` or `off` | a second window of panels |
 | `gui times on` or `off` | the time beside each line of chat |
 | `gui show` | brings the windows back |
+| `gui map` | says how to see the map as a landscape |
 | `gui help` | lists these commands |
 
 `gui on` and `gui off` belong to the game: they say whether it offers a GUI at all.
+
+## The graphical map
+
+MudForge can draw its map as a landscape that you walk through. It is off until you switch it on, once in each world:
+open the settings of the map with its cog, go to the **RPG** tab, and switch on **Graphical RPG mode**. StickMUD then
+tells the map who is in the room with you, the time and the weather, which doors are open, and what the buildings are.
+It shows only the room you are in, and only what you can see there.
 
 ## Changing the code
 
