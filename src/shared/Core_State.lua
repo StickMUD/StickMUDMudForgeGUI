@@ -7,15 +7,15 @@ local bus = StickMUD.bus
 
 local modules = {
   "Core 1", "Char 1", "Char.Items 1", "Char.Abilities 1", "Char.Cooldowns 1", "Char.Resistances 1",
-  "Char.Defenses 1", "Char.Afflictions 1", "Char.Buffs 1", "Char.Help 1", "Char.Guild.Help 1", "Char.Training 1",
-  "Char.Session 1", "Char.Events 1", "Room 1", "Comm.Channel 1", "Group 1", "Game 1", "Game.Players 1",
-  "Game.Events 1",
+  "Char.Defenses 1", "Char.Afflictions 1", "Char.Buffs 1", "Char.Guild 1", "Char.Help 1", "Char.Guild.Help 1",
+  "Char.Training 1", "Char.Session 1", "Char.Events 1", "Room 1", "Comm.Channel 1", "Group 1", "Game 1",
+  "Game.Players 1", "Game.Events 1", "Char.Look 1",
 }
 
 -- "moment", "player" and "guildPage" report that something happened, so clear() leaves them out.
 local topics = {
   "connected", "vitals", "enemy", "status", "stats", "room", "people", "items", "effects", "resists", "channels",
-  "players", "party", "events", "training", "gains", "help", "flair",
+  "players", "party", "events", "training", "gains", "help", "flair", "guild",
 }
 
 local vitalNumbers = { "hp", "maxhp", "sp", "maxsp", "fp", "maxfp", "nl" }
@@ -63,9 +63,11 @@ for part, values in pairs(looks) do
     canBe[part][value] = true
   end
 end
-local highestTier, longestWords, longestTag = 9, 32, 5
+local highestTier, longestWords, longestTag, longestSentence = 9, 32, 5, 200
 -- God-like in a game with six tiers. A seven or eight shows that the game has nine by now.
 local lastOfSix = 6
+-- The lowest tier with a heart, and the lowest with a gold line.
+local oldMarks = { heart = 1, line = 6 }
 
 local exitOrder = {}
 for i, names in ipairs({
@@ -214,11 +216,21 @@ local function forgetRequests()
   StickMUD.timers.stop("items")
 end
 
+-- The looks of players come from the supporter service no more. Returns whether they did, and then state.flair is gone,
+-- of which the caller has to tell.
+local function leaveLooks()
+  local on = StickMUD.looks.active()
+  state.look = nil
+  StickMUD.looks.leave()
+  return on
+end
+
 function state.clear()
+  leaveLooks()
   for key, value in pairs(empty()) do
     state[key] = value
   end
-  state.party, state.flair, state.unlistedSince, state.signedIn = nil, nil, nil, nil
+  state.party, state.flair, state.guild, state.unlistedSince, state.signedIn = nil, nil, nil, nil, nil
   StickMUD.timers.stop("state")
   forgetRequests()
   for _, topic in ipairs(topics) do
@@ -243,7 +255,11 @@ local function belongsTo(name)
   end
   name = lower(name)
   if state.status.name and lower(state.status.name) ~= name then
+    if leaveLooks() then
+      bus.emit("flair")
+    end
     publish("flair", nil)
+    publish("guild", nil)
   end
   if state.chatOwner and state.chatOwner ~= name then
     state.chat = noChat()
@@ -359,6 +375,39 @@ on["Char.Status"] = function(body)
     sendGMCP("Comm.Channel.List")
     sendGMCP("Char.Guild.Help.List")
   end
+end
+
+-- What a guild gives its members beside the level, such as a mage's focus. Another guild may get one with any name, so
+-- all that is drawn comes with it. Only one with a scale has a share, from 0 to 1.
+local function power(body)
+  body = list(body)
+  local made = { name = text(body.name), value = text(body.value), note = text(body.note),
+    step = number(body.step), steps = number(body.steps), percent = number(body.percent) }
+  if not (made.name and made.value) then
+    return nil
+  end
+  if made.step and made.steps and made.steps > 0 then
+    made.share = math.max(math.min((made.step + (made.percent or 0) / 100) / made.steps, 1), 0)
+  end
+  return made
+end
+
+-- A character without a guild is told of an empty one.
+on["Char.Guild.Info"] = function(body)
+  body = list(body)
+  local name = text(body.guild)
+  local guild = name and {
+    name = name,
+    level = number(body.level),
+    percent = number(body.percent),
+    rank = text(body.rank),
+    post = text(body.post),
+    powers = {},
+  }
+  for _, one in ipairs(guild and list(body.powers) or {}) do
+    guild.powers[#guild.powers + 1] = power(one)
+  end
+  publish("guild", guild)
 end
 
 local function stats(body, side, prefix)
@@ -860,9 +909,19 @@ local function commandFor(channel, listed, who)
   end
 end
 
--- A party line names its talker only in the text.
-local function talkerIn(channel, talker, words)
-  if channel == "Party" then
+-- What the game says is the channel's in a line: the text before the talker's name and the text after it. nil when it
+-- says nothing, or something that is not in the line.
+local function tagIn(sent, words)
+  local before, after, more = unpack(list(sent), 1, 3)
+  if type(before) == "string" and type(after) == "string" and more == nil
+    and words:sub(1, #before) == before and words:find(after, #before + 1, true) then
+    return { before = before, after = after }
+  end
+end
+
+-- A game that sends no tag names the talker of a party line only in the text.
+local function talkerIn(channel, talker, words, tag)
+  if channel == "Party" and not tag then
     talker = words:match("^%[Party[%]:] ([A-Za-z]+)")
   end
   return talker ~= "Notice" and capital(talker) or nil
@@ -915,7 +974,8 @@ on["Comm.Channel.Text"] = function(body)
     return
   end
   local at = position(state.channels, "name", channel)
-  local who = talkerIn(channel, text(body.talker), words)
+  local tag = tagIn(body.tag, words)
+  local who = talkerIn(channel, text(body.talker), words, tag)
   -- It goes into a command, so nothing else may be in it.
   local id = (text(body.reply_id) or ""):match("^[A-Za-z0-9]+$")
   if id and not state.game.givesIds then
@@ -926,6 +986,7 @@ on["Comm.Channel.Text"] = function(body)
     channel = channel,
     who = who,
     text = words,
+    tag = tag,
     command = commandFor(channel, at, who),
     replyId = id,
     game = state.game,
@@ -979,6 +1040,11 @@ function state.wordsOf(typed)
 end
 state.longestWords = longestWords
 
+-- A sentence for the player, from the game or the service.
+function state.sentenceOf(sent)
+  return oneLine(sent, longestSentence)
+end
+
 -- The tier a part of flair needs, or nil when there is none like it here.
 local function tier(v)
   v = number(v)
@@ -986,7 +1052,7 @@ local function tier(v)
 end
 
 -- The tier somebody has. One of a newer game, above those known here, has all of them. Until Char.Flair tells how many
--- the game has it counts as one of nine: a guest gets none, and nobody is then said to have a statue who has not.
+-- the game has it counts as one of nine: a guest gets none, and nobody then has more than the game gives.
 local function tierOf(body)
   local v = number(body.tier)
   if not (v and v >= 0 and v % 1 == 0) then
@@ -1023,17 +1089,22 @@ local function recount()
 end
 
 -- The game alone judges what a tier allows. A newer game may send what this package cannot draw.
-local function look(body)
-  body = list(body)
+function state.lookOf(flair)
+  flair = list(flair)
   local made = {}
   for part, values in pairs(looks) do
-    made[part] = canBe[part][body[part]] and body[part] or values[1]
+    made[part] = canBe[part][flair[part]] and flair[part] or values[1]
   end
   return made
 end
 
+-- Of Char.Look and Char.Flair the last one tells which system the game uses.
 on["Char.Flair"] = function(body)
+  local on = leaveLooks()
   if type(body) ~= "table" then
+    if on then
+      bus.emit("flair")
+    end
     return
   end
   local sent, needed = list(body.parts), {}
@@ -1055,17 +1126,37 @@ on["Char.Flair"] = function(body)
     shown = flag(body.shown),
     blocked = flag(body.blocked),
     words = oneLine(body.words, longestWords),
-    choices = look(body.choices),
+    choices = state.lookOf(body.choices),
     parts = needed,
+    marks = oldMarks,
   })
+end
+
+-- The name of a character at the supporter service: 32 hex digits. Guests have none.
+local function serviceId(v)
+  return type(v) == "string" and #v == 32 and v:find("^[0-9a-f]+$") and v or nil
+end
+
+-- What a row or an answer has of a player's look. With the service that is what it said last, and no tier.
+local function lookIn(body, id)
+  if StickMUD.looks.active() then
+    local look = StickMUD.looks.of(id)
+    return { tier = 0, heart = look.heart, line = look.line, words = look.words, flair = look.flair }
+  end
+  local tier = tierOf(body)
+  return { tier = tier, heart = tier >= oldMarks.heart, line = tier >= oldMarks.line,
+    words = oneLine(body.words, longestWords), flair = state.lookOf(body.flair) }
 end
 
 local function player(body)
   body = list(body)
   local name = text(body.name)
   if name then
+    local id = serviceId(body.id)
+    local look = lookIn(body, id)
     return {
       name = name,
+      id = id,
       race = text(body.race),
       guild = body.guild ~= "none" and text(body.guild) or nil,
       level = number(body.level),
@@ -1073,10 +1164,12 @@ local function player(body)
       staff = flag(body.coder),
       away = flag(body.afk),
       pk = flag(body.opt_in_pk),
-      tier = tierOf(body),
-      words = oneLine(body.words, longestWords),
+      tier = look.tier,
+      heart = look.heart,
+      line = look.line,
+      words = look.words,
       tag = oneLine(body.clan_tag, longestTag),
-      flair = look(body.flair),
+      flair = look.flair,
     }
   end
 end
@@ -1093,10 +1186,11 @@ end
 
 -- The answer as it is with the flair of a newer list, or nil when that is the same.
 local function withFlairOf(row, answer)
-  if row.tier ~= answer.tier or row.words ~= answer.words or row.tag ~= answer.tag
-    or not same(row.flair, answer.flair) then
+  if row.id ~= answer.id or row.tier ~= answer.tier or row.heart ~= answer.heart or row.line ~= answer.line
+    or row.words ~= answer.words or row.tag ~= answer.tag or not same(row.flair, answer.flair) then
     local made = copy(answer)
-    made.tier, made.words, made.tag, made.flair = row.tier, row.words, row.tag, copy(row.flair)
+    made.id, made.tier, made.heart, made.line = row.id, row.tier, row.heart, row.line
+    made.words, made.tag, made.flair = row.words, row.tag, copy(row.flair)
     return made
   end
 end
@@ -1134,6 +1228,58 @@ on["Game.Players.List"] = function(body)
       bus.emit("player", name)
     end
   end
+end
+
+-- Puts what the service says now into the rows and answers of these ids, or of everybody.
+function state.redress(ids)
+  local wanted = {}
+  for _, id in ipairs(ids or {}) do
+    wanted[id] = true
+  end
+  local players, changed = {}, {}
+  local function dressed(one, name)
+    if one.missing or ids and not wanted[one.id] then
+      return one
+    end
+    local look = lookIn(one, one.id)
+    look.id, look.tag = one.id, one.tag
+    local new = withFlairOf(look, one)
+    if new and not table.contains(changed, name) then
+      changed[#changed + 1] = name
+    end
+    return new or one
+  end
+  for i, one in ipairs(state.players) do
+    players[i] = dressed(one, lower(one.name))
+  end
+  for name, answer in pairs(state.details) do
+    state.details[name] = dressed(answer, name)
+  end
+  publish("players", players)
+  for _, name in ipairs(changed) do
+    bus.emit("player", name)
+  end
+end
+
+on["Char.Look"] = function(body)
+  body = list(body)
+  if not StickMUD.looks.use(body.url) then
+    debugc("StickMUD: the game named an address for the looks of players that is not one of ours.")
+    return
+  end
+  local id = serviceId(body.id)
+  if not state.look or state.look.id ~= id then
+    StickMUD.looks.forget()
+  end
+  state.look = { id = id }
+  bus.emit("flair")
+  state.redress()
+end
+
+on["Char.Look.Pass"] = function(body)
+  -- Any script can read Mudlet's table, and the pass would stay in it.
+  gmcp.Char.Look.Pass = nil
+  StickMUD.looks.takePass(body)
 end
 
 local function details(body)
@@ -1623,6 +1769,9 @@ function state.stop()
   state.handlers = {}
   StickMUD.timers.stop("state")
   forgetRequests()
+  if leaveLooks() then
+    bus.emit("flair")
+  end
   if state.declaring then
     killTimer(state.declaring)
     state.declaring = nil
@@ -1634,7 +1783,12 @@ function state.start(wanted, unused)
   state.stop()
   state.modules, state.unused = wanted, unused
   for message, handle in pairs(on) do
-    listen("gmcp." .. message, function() handle(read(message)) end)
+    -- For Char.Look.Pass Mudlet raises the event of Char.Look as well, and says which message came.
+    listen("gmcp." .. message, function(event, came)
+      if (came or event) == event then
+        handle(read(message))
+      end
+    end)
   end
   listen("sysProtocolEnabled", function(_, protocol)
     if protocol == "GMCP" then

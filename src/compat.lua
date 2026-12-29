@@ -32,6 +32,20 @@ function table.contains(list, wanted)
   return false
 end
 
+-- The supporter service, which only the GUI for Mudlet asks so far. Until this one does, the game must not hear that it
+-- could: it would no longer send the flair of players with their names.
+local function nothing()
+end
+
+StickMUD.looks = { active = function() return false end, use = function() return false end, leave = nothing,
+  forget = nothing, show = nothing, takePass = nothing }
+
+local sendToGame = sendGMCP
+
+function sendGMCP(text)
+  sendToGame((text:gsub(',%s*"Char%.Look 1"', "")))
+end
+
 -- MudForge does not say when GMCP is agreed on, and what is sent before that is lost. The game's first message shows it.
 local agreed = "stickmud.gmcpAgreed"
 local register = registerAnonymousEventHandler

@@ -306,11 +306,11 @@
 
   function chatLine(one) {
     const act = (what) => () => say("line", { id: one.id, what });
-    const lead = one.before && (one.talk
-      ? el("button", { class: "lead", title: "Talk on this channel", click: act("talk") }, one.before) : el("span", { class: "lead" }, one.before));
-    const node = el("div", { class: "line" }, one.time && el("span", { class: "dim" }, `${one.time} `), lead,
+    const lead = (side) => one[side] && (one.talk === side
+      ? el("button", { class: "lead", title: "Talk on this channel", click: act("talk") }, one[side]) : el("span", { class: "lead" }, one[side]));
+    const node = el("div", { class: "line" }, one.time && el("span", { class: "dim" }, `${one.time} `), lead("before"),
       one.who && el("button", { class: "who", title: `About ${one.who}`, click: act("who") }, one.who),
-      one.after && el("span", { class: "lead" }, one.after), one.text,
+      lead("after"), one.text,
       one.reply && el("button", { class: "reply", click: act("reply") }, "Reply"));
     node.style.setProperty("--t", tint(one.tint));
     return node;
