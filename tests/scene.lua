@@ -14,6 +14,14 @@ function scene.copy(value, changes)
   return made
 end
 
+-- What the game really sent to a new character: "catalog" or "values" of Char.Display.
+function scene.display(name)
+  local file = assert(io.open("tests/display/" .. name .. ".json", "rb"))
+  local text = file:read("*a")
+  file:close()
+  return require("json").decode(text)
+end
+
 function scene.thing(number, name, attrib)
   return { icon = 0, id = string.format("%040x", number), attrib = attrib, name = name }
 end
@@ -57,6 +65,8 @@ function scene.busy(options)
   c.receive("Char.Guild.Help.List", fixtures["Char.Guild.Help.List"])
   c.receive("Char.Training.List", fixtures["Char.Training.List"])
   c.receive("Char.Session.Training", fixtures["Char.Session.Training"])
+  c.receive("Char.Display.Values", scene.display("values"))
+  c.receive("Char.Display.Catalog", scene.display("catalog"))
   c.receive("Game.Events.List", fixtures["Game.Events.List"])
   c.receive("Game.Events.Active", fixtures["Game.Events.Active"])
   c.receive("Game.Events.Upcoming", fixtures["Game.Events.Upcoming"])

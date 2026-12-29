@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 SHARED = [
-    "Core_Bus", "Core_Timers", "Core_Realms", "Core_State", "Parts_Things", "Panel_Room", "Panel_Bag",
+    "Core_Bus", "Core_Timers", "Core_Realms", "Core_State", "Core_Display", "Parts_Things", "Panel_Room", "Panel_Bag",
     "Panel_Effects", "Panel_Skills", "Panel_Players", "Panel_Events", "Panel_Help",
 ]
 
@@ -30,6 +30,7 @@ icons = root / "src/ui/icons"
 shutil.rmtree(icons, ignore_errors=True)
 shutil.copytree(source / "src/resources/icons", icons)
 shutil.copyfile(source / "tests/fixtures.lua", root / "tests/fixtures.lua")
+shutil.copytree(source / "tests/display", root / "tests/display", dirs_exist_ok=True)
 shutil.copyfile(source / "tests/lib/json.lua", root / "tests/json.lua")
 (root / "src/shared/SOURCE").write_text(f"StickMUDMudletGUI {git('rev-parse', 'HEAD')}\n")
 print("Copied", len(SHARED), "scripts, the icons and the fixtures.")

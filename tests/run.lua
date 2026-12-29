@@ -89,7 +89,7 @@ test("every panel draws in a busy session, and with nothing", function()
   end }) do
     local c = make()
     local tabs = c.last("panels", "tabs").tabs
-    eq(#tabs, 9, "panels")
+    eq(#tabs, 10, "panels")
     for _, tab in ipairs(tabs) do
       c.say("panels", "tab", { id = tab.id })
       local view = c.last("panels", "view", tab.id)
@@ -402,6 +402,133 @@ test("the vitals show the enemy and the effects, and count down", function()
   quiet(c)
 end)
 
+-- The panel "Colors and gags", and what helps to use it.
+local function colors()
+  local c = scene.busy()
+  c.type("gui colors")
+  c.advance(0)
+  local d = {}
+  function d.view() return c.last("panels", "view", "display").view end
+  -- All that can be clicked, by its key.
+  function d.find(key)
+    local function within(list)
+      for _, one in ipairs(list or {}) do
+        if (one.key or one.name) == key or one.key == nil and one.text == key then
+          return one
+        end
+        local found = within(one.picks) or within(one.buttons) or within(one.swatches)
+        if found then
+          return found
+        end
+      end
+    end
+    return within(d.view().blocks)
+  end
+  function d.click(key)
+    c.say("panels", "call", { id = (d.find(key) or error("nothing to click: " .. key, 2)).call })
+    c.advance(0)
+  end
+  function d.sent()
+    local made = c.sent
+    c.sent = {}
+    return made
+  end
+  function d.now()
+    for _, one in ipairs(d.view().blocks) do
+      if one.kind == "hint" and one.text:find("^Now: ") then
+        return one.text
+      end
+    end
+  end
+  c.sent = {}
+  return c, d
+end
+
+test("the looks of the supporter service are not asked for", function()
+  local c = scene.signIn()
+  for _, text in ipairs(c.gmcpSent) do
+    assert(not text:find("Char.Look", 1, true), text)
+  end
+  eq(count(c.gmcpSent, "Core.Supports.Add ["), 1, "declarations")
+end)
+
+test("gui colors opens the panel, which asks for the long list once", function()
+  local c = scene.signIn()
+  c.receive("Char.Display.Values", scene.display("values"))
+  c.advance(0)
+  eq(count(c.gmcpSent, "Char.Display.List"), 0, "asked before it was open")
+  c.type("gui colors")
+  c.advance(0)
+  eq(c.last("panels", "tabs").front, "display")
+  eq(count(c.gmcpSent, "Char.Display.List"), 1, "asked")
+  eq(c.last("panels", "view", "display").view.blocks[1].text, "Asking the game for its colors.")
+  c.receive("Char.Display.Catalog", scene.display("catalog"))
+  c.receive("Char.Display.Update", { gags = { hitting = 1 } })
+  c.advance(0)
+  eq(count(c.gmcpSent, "Char.Display.List"), 1, "asked")
+  eq(c.last("panels", "view", "display").view.blocks[1].kind, "bar")
+  quiet(c)
+end)
+
+test("a message shows its color and hides with one click", function()
+  local c, d = colors()
+  local hitting = d.find("set combat hitting")
+  eq(hitting.look, { color = "#d70000", back = "#000000", bold = true })
+  eq(hitting.says, "bold crimson")
+  c.say("panels", "call", { id = hitting.picks[2].call })
+  eq(d.sent(), { "\\gag hitting hide" })
+  eq(d.find("set combat hitting").picks[2].chosen, false, "before the game answers")
+  c.receive("Char.Display.Update", { gags = { hitting = 1 } })
+  c.advance(0)
+  eq(d.find("set combat hitting").picks[2].chosen, true)
+  d.click("undo")
+  eq(d.sent(), { "\\gag undo" })
+  d.click("page gags")
+  d.click("hide combat")
+  eq(d.sent(), { "\\gag combat hide" })
+  quiet(c)
+end)
+
+test("each effect and color of a message, a group, a link and a heading is one click", function()
+  local c, d = colors()
+  d.click("set combat hitting")
+  eq(d.now(), "Now: bold crimson")
+  d.click("effect bold")
+  d.click("color gold")
+  d.click("color none")
+  d.click("fold back")
+  d.click("back navy")
+  d.click("No color or effects")
+  eq(d.sent(), { "\\colors message hitting to -b off", "\\colors message hitting to -c gold",
+    "\\colors message hitting to -c delete", "\\colors message hitting to -bg navy", "\\colors message hitting to normal" })
+  c.receive("Char.Display.Update", { messages = { hitting = "gold reverse" } })
+  c.advance(0)
+  eq(d.now(), "Now: gold reverse")
+  eq(d.view().blocks[2].look, { color = "#000000", back = "#ffd700" })
+  d.click("undo")
+  d.click("back")
+  eq(d.view().focus, "set combat hitting", "where the keyboard goes back to")
+  d.click("set combat ")
+  d.click("color orange")
+  d.click("back")
+  d.click("page links")
+  d.click("set links focus")
+  eq(d.view().blocks[2].look, { color = "#66ccff", back = "#000000", bold = true, line = "#66ccff",
+    lines = { { at = "underline", kind = "dotted" } } })
+  c.receive("Char.Display.Update", { links = { focus = { underline = "wavy", strikethrough = "dotted", overline = "on" } } })
+  c.advance(0)
+  eq(d.view().blocks[2].look, { back = "#000000", lines = { { at = "underline", kind = "wavy" },
+    { at = "line-through", kind = "dotted" }, { at = "overline" } }, color = "#c0c0c0" })
+  d.click("underline wavy")
+  d.click("back")
+  d.click("page styles")
+  d.click("set styles heading1")
+  d.click("effect bold")
+  eq(d.sent(), { "\\colors undo", "\\colors combat to -c orange", "\\colors link focus to -u wavy",
+    "\\colors style heading 1 to bold" })
+  quiet(c)
+end)
+
 test("the settings stay, and wrong ones get the help", function()
   local c = scene.busy()
   c.type("gui theme day")
@@ -419,7 +546,7 @@ test("the settings stay, and wrong ones get the help", function()
   eq(again.widgets.panels2, nil)
   local before = #again.echoed
   again.type("gui text 99")
-  eq(#again.echoed, before + 6)
+  eq(#again.echoed, before + 7)
   eq(again.last("panels", "look").size, 18)
   quiet(c)
   quiet(again)

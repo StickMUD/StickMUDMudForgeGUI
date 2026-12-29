@@ -27,6 +27,7 @@ Type these in the game:
 | `gui text 11` to `gui text 24` | changes the size of the text |
 | `gui second on` or `off` | a second window of panels |
 | `gui times on` or `off` | the time beside each line of chat |
+| `gui colors` | opens the colors of the game's text, and which messages are hidden |
 | `gui show` | brings the windows back |
 | `gui map` | says how to see the map as a landscape |
 | `gui help` | lists these commands |

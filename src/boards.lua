@@ -209,6 +209,12 @@ local function pick(board, id)
   panels.refresh(id)
 end
 
+-- Brings a panel to the front of the first window, also when that was closed.
+function panels.open(id)
+  showWidget(boards.all.panels.id, true)
+  pick(boards.all.panels, id)
+end
+
 local function openPanels(name, front, title, place)
   local board = { name = name, kind = "panels", front = front }
   function board.draw()
