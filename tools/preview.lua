@@ -24,6 +24,17 @@ end
 for _, mode in ipairs({ arg[1] or "night" }) do
   local c = start(mode)
   frame("Vitals", 820, 72, c, "vitals")
+  c.receive("Comm.Channel.List", { { name = "newbie", caption = "Newbie", command = "newbie" },
+    { name = "ninjakanbu", caption = "Kanbu", command = "ninjakanbu" } })
+  for _, line in ipairs({
+    { channel = "newbie", talker = "tam", text = "[Newbie Tam] hi", tag = { "[Newbie ", "]" } },
+    { channel = "newbie", talker = "tam", text = "Newbie, Tam: hi", tag = { "Newbie, ", "" } },
+    { channel = "ninjakanbu", talker = "rina", text = "Rina <Kanbu> hi", tag = { "", " <Kanbu>" } },
+    { channel = "Party", talker = "", text = "[Party] The party is disbanded.", tag = { "[Party]", "" } },
+    { channel = "Tell", talker = "tam", text = "Tam tells you: hi" },
+  }) do
+    c.receive("Comm.Channel.Text", line)
+  end
   frame("Chat", 380, 315, c, "chat")
   for _, id in ipairs({ "room", "bag", "character", "effects", "skills", "players", "party", "events", "help" }) do
     c = start(mode)
