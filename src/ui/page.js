@@ -6,6 +6,7 @@
   const app = document.getElementById("app"), tabs = document.getElementById("tabs"), body = document.getElementById("body"),
     over = document.getElementById("over"), ask = document.getElementById("ask");
   const tints = new Set(["fire", "water", "earth", "wind", "spirit", "or", "heart", "ink", "dim"]);
+  const tops = {};
   let front = "", drawn = "", mode = "night", askedFrom = null, cardFrom = null;
 
   // An empty Lua table may arrive as an object.
@@ -126,6 +127,48 @@
       { class: (tile.has ? "has" : "") + (tile.damaged ? " damaged" : ""), title: tile.tip, role: "img", "aria-label": tile.tip }, icon(tile.icon)))),
   };
 
+  // Words as the game would write them. Only a plain color goes into the page.
+  const hexed = (color) => (/^#[0-9a-f]{6}$/i.test(color) ? color : "");
+  function sample(text, look, options) {
+    const node = el("span", { class: "sample", ...options }, text);
+    if (!look) return node;
+    node.style.color = hexed(look.color);
+    node.style.backgroundColor = hexed(look.back);
+    if (look.bold) node.style.fontWeight = 700;
+    if (look.italic) node.style.fontStyle = "italic";
+    if (/^[a-z -]+$/.test(look.lines || "")) node.style.textDecorationLine = look.lines;
+    return node;
+  }
+  // Black or white, whichever is easier to read on a color.
+  function inkOn(hex) {
+    const [red, green, blue] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
+      .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.179 ? "#000" : "#fff";
+  }
+  const pick = (one) => press(one.call, { class: "pick", "aria-pressed": one.chosen === undefined ? null : String(one.chosen),
+    "aria-label": one.name, "data-k": one.key || one.name }, one.text);
+  const picks = (one) => el("div", { class: "picks", role: "group", "aria-label": one.name }, ...list(one.picks).map(pick));
+  Object.assign(blocks, {
+    bar: (one) => el("div", { class: "find bar" }, ...list(one.buttons).map((button) => press(button.call,
+      { class: "plain", title: button.name, "data-k": button.key }, button.text))),
+    fold: (one) => press(one.call, { class: "heading fold", "aria-expanded": String(one.open === true), "data-k": one.key }, one.text),
+    hint: (one) => el("p", { class: "hint" }, one.text),
+    picks: (one) => el("div", { class: "pickrow" }, one.title && el("span", null, one.title), picks(one)),
+    sample: (one) => el("div", { class: "preview" }, sample(one.text, one.look)),
+    setting: (one) => el("div", { class: "setting" }, press(one.call, { class: "main", "data-k": one.key,
+      title: one.call ? `Change ${one.name}` : null }, el("span", { class: "words" }, one.look ? sample(one.name, one.look) : el("b", null, one.name),
+      one.says && el("span", { class: "unseen" }, `: ${one.says}.`), one.note && el("span", { class: "note" }, one.note))),
+    list(one.picks)[0] && picks({ name: one.name, picks: one.picks })),
+    swatches: (one) => el("div", { class: "swatches" }, ...list(one.swatches).map((swatch) => {
+      const node = pick({ ...swatch, chosen: swatch.chosen === true });
+      if (hexed(swatch.hex)) {
+        node.style.backgroundColor = swatch.hex;
+        node.style.color = inkOn(swatch.hex);
+      }
+      return node;
+    })),
+  });
+
   // The game's own pages are Markdown, of which this knows what they use.
   function inline(node, text) {
     const marks = /!!([^!]+)!!|\{\{([^;}]+);[^}]*\}\}|`([^`]+)`|\*\*([^ *].*?)\*\*|\*([^ *][^*]*)\*/g;
@@ -183,8 +226,11 @@
   function panel(id, view) {
     if (id !== front) return;
     // The search field stays, so that what is typed there meanwhile is not lost.
-    const same = drawn === id, kept = same && view.input && body.querySelector(".find");
-    const at = same ? body.scrollTop : 0, held = document.activeElement && document.activeElement.dataset.k;
+    // One panel can have several places, each with a top of its own. keep says that one comes back to where one was.
+    const spot = view.at ? `${id} ${view.at}` : id;
+    if (drawn) tops[drawn] = body.scrollTop;
+    const same = drawn === spot, kept = same && view.input && body.querySelector(".find");
+    const at = same || view.keep ? tops[spot] || 0 : 0, held = document.activeElement && document.activeElement.dataset.k;
     const made = [];
     if (view.kind === "page") {
       made.push(el("div", { class: "find" }, press(view.back, { class: "plain", "data-k": "back" }, "Back")));
@@ -202,10 +248,11 @@
     }
     for (const node of [...body.children]) if (!made.includes(node)) node.remove();
     for (const node of made) if (node !== kept) body.append(node);
-    drawn = id;
+    drawn = spot;
     body.scrollTop = at;
-    if (held && same && document.activeElement === document.body) {
-      const again = [...body.querySelectorAll("[data-k]")].find((node) => node.dataset.k === held);
+    if (held && (same || view.at) && document.activeElement === document.body) {
+      const all = [...body.querySelectorAll("[data-k]")];
+      const again = all.find((node) => node.dataset.k === held) || all.find((node) => node.dataset.k === view.focus);
       if (again) again.focus({ preventScroll: true });
     }
   }
