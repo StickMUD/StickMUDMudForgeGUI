@@ -39,7 +39,7 @@ end
 
 -- ---- What a line says -------------------------------------------------------------------------------------------
 
--- How the game begins a line on each channel, up to the talker or what follows.
+-- How a game that sends no tag begins a line on each channel, up to the talker or what follows.
 local leads = {
   "^/%*.-%*/", "^[%[{<][^%]}>]*[%]}>]:?", "^@[^ ]-@", "^@%a+%-", "^Ninja >>", "^Ninja <K>", "^Fighter Officer <%+%+>",
   "^Fighter ==", "^%+<[%a ]+>%+", "^%+%a+%+", "^%*=%a+=%*", "^%(tell%)",
@@ -58,11 +58,24 @@ local function endOf(patterns, text, from)
   return from - 1
 end
 
+-- Where the lead of a line ends. A tag with a second part has the talker between the two, also one without a name here.
+local function leadEnd(line)
+  local tag = line.tag
+  if not tag then
+    return endOf(leads, line.text, 1)
+  end
+  return tag.after == "" and #tag.before or select(2, line.text:find(tag.after, #tag.before + 1, true))
+end
+
 -- Not every line names its talker apart: the player's emotes, socials and reactions do so in the text, or say "You".
 local function isOwn(line)
   local who = line.who
   if not who then
-    local words = line.text:sub(endOf(leads, line.text, 1) + 1):gsub("^:+[%w_+-]+: ", ""):gsub("^[^A-Za-z]+", "")
+    -- Somebody without a name here spoke, so what follows is what they said.
+    if line.tag and line.tag.after ~= "" then
+      return false
+    end
+    local words = line.text:sub(leadEnd(line) + 1):gsub("^:+[%w_+-]+: ", ""):gsub("^[^A-Za-z]+", "")
     if words:find("^You ") then
       return true
     end
@@ -74,16 +87,43 @@ end
 -- Where the talker's name is in a line, or nil. The game writes the name after the channel's, but not always: some
 -- talkers are hidden, and then a name in what is said must not give them away.
 local function findName(line)
-  local from = 1
+  local text, tag = line.text, line.tag
+  local start, after = tag and #tag.before + 1 or 1, tag and tag.after or ""
+  local from = start
   while line.who do
-    local first, last = line.text:find(line.who, from, true)
-    if not first or line.tab ~= "party" and line.text:sub(1, first - 1):find("%w: ") then
+    local first, last = text:find(line.who, from, true)
+    if not first then
       return
-    elseif not (line.who:find("%a$") and line.text:sub(last + 1, last + 1):find("%a")) then
+    end
+    local between = text:sub(start, first - 1)
+    if (tag or line.tab ~= "party") and between:find("[%w%)]: ") then
+      return
+    elseif after ~= "" and between:find(after, 1, true) then
+      return
+    elseif text:sub(last + 1, last + #after) == after
+      and not (line.who:find("%a$") and text:sub(last + 1, last + 1):find("%a")) then
       return first, last
     end
     from = last + 1
   end
+end
+
+-- How much of a line without a name says where it comes from: "{CHAT}", or "Rowena tells you:".
+local function leadOf(line)
+  local last = leadEnd(line)
+  if last == 0 and line.tab == "tells" then
+    last = line.text:find(":", 1, true) or 0
+  end
+  return last
+end
+
+local function closingFrom(line, from)
+  if line.tag then
+    return from - 1 + #line.tag.after
+  elseif line.tab == "tells" then
+    return math.max(leadOf(line), from - 1)
+  end
+  return endOf(closings, line.text, from)
 end
 
 local function canTalk(line)
@@ -99,10 +139,12 @@ local function canTalk(line)
   return true
 end
 
--- The command that answers a line, or nil. A game that gives no ids finds the talker's last line by the name.
+-- The command that answers a line, or nil. A game that gives no ids finds the talker's last line by the name. One that
+-- sends tags gives ids too, and a line of it without one, such as a social, takes no reply.
 local function replyTo(line)
   local target = line.replyId
-  if not target and findName(line) and not line.game.givesIds and canTalk(line) and not noReplies[line.channel] then
+  if not target and not line.tag and findName(line) and not line.game.givesIds and canTalk(line)
+    and not noReplies[line.channel] then
     target = line.who:match("^[A-Za-z]+$")
   end
   if target and line.channel:find("^[@&]?[A-Za-z0-9_-]+$") then
@@ -117,17 +159,17 @@ local function shown(line)
   lines[id] = line
   lines["l" .. serial - 2 * most] = nil
   local first, last = findName(line)
-  local made = { id = id, tint = tints[line.tab] or "or", talk = canTalk(line) or nil, reply = replyTo(line) and true or nil,
+  -- The page makes a link of what comes before the name. A tag that has nothing there has the channel's sign after it.
+  local signAfter = first and line.tag and not line.tag.before:find("%S")
+  local made = { id = id, tint = tints[line.tab] or "or", reply = replyTo(line) and true or nil,
+    talk = canTalk(line) and (signAfter and "after" or "before") or nil,
     time = settings.get("times") and os.date("%H:%M", line.time) or nil }
   if first then
-    local closed = endOf(closings, text, last + 1)
+    local closed = closingFrom(line, last + 1)
     made.before, made.who, made.after = text:sub(1, first - 1), line.who, text:sub(last + 1, closed)
     last = closed
   else
-    last = endOf(leads, text, 1)
-    if last == 0 and line.tab == "tells" then
-      last = text:find(":", 1, true) or 0
-    end
+    last = leadOf(line)
     made.before = text:sub(1, last)
   end
   made.text = text:sub(last + 1)

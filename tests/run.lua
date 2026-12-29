@@ -53,6 +53,26 @@ test("the game is asked for its messages once GMCP is there, on every connection
   quiet(c)
 end)
 
+test("the looks of the supporter service are not asked for", function()
+  local c = scene.signIn()
+  for _, text in ipairs(c.gmcpSent) do
+    assert(not text:find("Char.Look", 1, true), text)
+  end
+  eq(count(c.gmcpSent, "Core.Supports.Add ["), 1, "declarations")
+end)
+
+test("nor are they when the client writes a space after each comma", function()
+  local c = client()
+  local encode = c.world.json.encode
+  c.world.json.encode = function(value) return (encode(value):gsub(',"', ', "')) end
+  c.load()
+  c.connect()
+  c.receive("Char.Name", { name = "Rowena", fullname = "Rowena" })
+  local sent = c.gmcpSent[1]
+  assert(sent:find('^Core%.Supports%.Add %["Core 1", "Char 1", .*"%]$'), sent)
+  assert(not sent:find("Char.Look", 1, true), sent)
+end)
+
 test("installed in mid-session, it asks at once and not again at the next message", function()
   local c = client()
   c.session = { connected = true }
@@ -202,6 +222,169 @@ test("the chat splits lines, answers them, and counts what is unread", function(
   local before = #c.prompts
   c.say("chat", "line", { id = line.id, what = "reply" })
   eq(#c.prompts, before)
+  quiet(c)
+end)
+
+-- One line of the chat, as the page gets it.
+local function hear(c, channel, talker, text, tag)
+  c.receive("Comm.Channel.Text", { channel = channel, talker = talker, text = text, tag = tag })
+  c.advance(0)
+  local lines = c.last("chat", "lines").lines
+  return lines[#lines]
+end
+
+-- Rowena in the druids' guild, on these channels.
+local function on(...)
+  local c, channels = scene.signIn(), {}
+  for i, name in ipairs({ ... }) do
+    channels[i] = { name = name, caption = name, command = name }
+  end
+  c.receive("Comm.Channel.List", channels)
+  c.advance(0)
+  return c
+end
+
+-- Each row has the channel, the talker, the text with a | between its parts, and what of it leads to the channel.
+local function checkLines(c, rows)
+  for _, row in ipairs(rows) do
+    local channel, talker, parted, link, tag = row[1], row[2], row[3], row[4], row[5]
+    local text = parted:gsub("|", "")
+    local made = hear(c, channel, talker, text, tag)
+    eq({ made.before or "", made.who or "", made.after or "", made.text },
+      { parted:match("^(.-)|(.-)|(.-)|(.*)$") }, text)
+    eq(made.talk and made[made.talk] or "", link, "the link in " .. text)
+  end
+  quiet(c)
+end
+
+test("a line without a tag draws as it always did", function()
+  checkLines(on("newbie", "chat", "ninja", "ninjakanbu"), {
+    { "info", "jord", "[Info]: |Jord|| enters StickMUD.", "" },
+    { "newbie", "tam", "[Newbie |Tam|]| hi", "[Newbie " },
+    { "newbie", "tam", "[Newbie] |Tam|| waves.", "[Newbie] " },
+    { "newbie", "", "[Newbie Someone]||| is Tam here?", "[Newbie Someone]" },
+    { "ninja", "rina", "Genin |Rina| > Ninja >>| hi", "Genin " },
+    { "ninjakanbu", "rina", "|Rina| <K>| hi", "" },
+    { "chat", "jord", "{CHAT} |Jord||: hi", "{CHAT} " },
+    { "&owls", "veda", "/*owls*/ |Veda||: hi", "/*owls*/ " },
+    { "Party", "", "[Party: |Mira|]| ready?", "[Party: " },
+    { "Party", "", "[Party] |Mira|| waves.", "[Party] " },
+    { "Party", "", "[Party: Notice]||| The party is disbanded.", "" },
+    { "Tell", 0, "Rowena tells you:||| hi", "" },
+    { "Tell", 0, "You tell Tam:||| hi", "" },
+    { "Local", 0, "|||Silas says: hello", "" },
+  })
+end)
+
+test("a line with a tag has its parts from the game", function()
+  checkLines(on("newbie", "chat", "event", "fighter", "ninja", "ninjakanbu"), {
+    { "newbie", "tam", "[Newbie |Tam|]| hi", "[Newbie ", { "[Newbie ", "]" } },
+    { "newbie", "tam", "Newbie, |Tam||: hi", "Newbie, ", { "Newbie, ", "" } },
+    { "newbie", "ew", "Newbie, |Ew||: hi", "Newbie, ", { "Newbie, ", "" } },
+    { "newbie", "", "[Newbie]||| Welcome!", "[Newbie]", { "[Newbie]", "" } },
+    { "newbie", "O'Neil]]", "[Newbie |O'Neil]]|]| hi", "[Newbie ", { "[Newbie ", "]" } },
+    { "chat", "chat", "{Chat} |Chat||: hi", "{Chat} ", { "{Chat} ", "" } },
+    { "event", "Santa Claus", "[Event] |Santa Claus||: hi", "[Event] ", { "[Event] ", "" } },
+    { "fighter", "captain", "Fighter =Captain |Captain|=| hi", "Fighter =Captain ", { "Fighter =", "=" } },
+    { "ninja", "rina", "Genin |Rina| > Ninja >>| hi", " > Ninja >>", { "", " > Ninja >>" } },
+    { "ninja", "rina", "Genin |Rina| >>| hi", " >>", { "", " >>" } },
+    { "ninja", "rina", " |Rina| >>| hi", " >>", { " ", " >>" } },
+    { "ninja", "rina", "Ninja |Rina| (Guild)| hi", "Ninja ", { "Ninja ", " (Guild)" } },
+    { "ninjakanbu", "rina", "|Rina| <Kanbu>| hi", " <Kanbu>", { "", " <Kanbu>" } },
+    { "Party", "mira", "[Party: |Mira|]| hi", "[Party: ", { "[Party: ", "]" } },
+    { "Party", "mira", "[Party] |Mira|| waves.", "[Party] ", { "[Party] ", "" } },
+    { "Party", "mira", "Party, |Mira||: hi", "Party, ", { "Party, ", "" } },
+    { "Party", "", "[Party]||| The party is disbanded.", "", { "[Party]", "" } },
+  })
+end)
+
+test("a hidden talker stays hidden, also when a tag shows where the name would be", function()
+  checkLines(on("newbie", "ninjakanbu"), {
+    { "newbie", "zyr", "[Newbie Someone]||| is Zyr here?", "[Newbie Someone]", { "[Newbie ", "]" } },
+    { "newbie", "zyr", "[Newbie Someone]||| where [is Zyr] now?", "[Newbie Someone]", { "[Newbie ", "]" } },
+    { "newbie", "zyr", "[Newbie Zyr of Darkhill]||| hi", "[Newbie Zyr of Darkhill]", { "[Newbie ", "]" } },
+    { "newbie", "zyr", "Newbie, |||Someone: is Zyr here?", "Newbie, ", { "Newbie, ", "" } },
+    { "ninjakanbu", "zyr", "Someone <Kanbu>||| Zyr <Kanbu> is here", "Someone <Kanbu>", { "", " <Kanbu>" } },
+    { "Party", "zyr", "Party, |||Someone: is Zyr here?", "Party, ", { "Party, ", "" } },
+  })
+end)
+
+test("a tell keeps the color of its lead when the game names the talker", function()
+  checkLines(on("chat"), {
+    { "Tell", "tam", "|Tam| tells you:| hi", "" },
+    { "Tell", "tam", "|Tam| whispers to you:| see: here", "" },
+    { "Tell", "tam", "(tell) |Tam|| waves: hello", "" },
+    { "Tell", "", "Someone tells you:||| hi", "" },
+    { "Tell", "rowena", "You tell Tam:||| Rowena is here", "" },
+    { "Tell", "rowena", "You send Tam (Idle for 6 min):||| Rowena waves.", "" },
+    { "Local", "rina", "|Rina|| says: hello", "" },
+  })
+end)
+
+test("a tag that does not fit the line is as good as none", function()
+  local c = on("newbie", "ninjakanbu")
+  local function look(...)
+    local made = hear(c, ...)
+    made.id = nil
+    return made
+  end
+  for _, line in ipairs({ { "newbie", "tam", "Newbie, Tam: hi" }, { "newbie", "tam", "[Newbie Tam] hi" },
+    { "ninjakanbu", "rina", "Rina <K> hi" }, { "Party", "", "[Party: Mira] hi" } }) do
+    local channel, talker, text = unpack(line)
+    local plain = look(channel, talker, text)
+    for _, tag in ipairs({ "x", 5, {}, { "a" }, { "zz", "" }, { "", " <Kanbu>" }, { 1, 2 }, { "", false },
+      { "", "", "" } }) do
+      eq(look(channel, talker, text, tag), plain, text)
+    end
+  end
+  quiet(c)
+end)
+
+test("a line with a tag takes a reply only by its id", function()
+  local function answer(channel, talker, text, tag, id)
+    local c = on("newbie")
+    c.receive("Comm.Channel.Text", { channel = channel, talker = talker, text = text, tag = tag, reply_id = id })
+    c.advance(0)
+    local line, before = c.last("chat", "lines").lines[1], #c.prompts
+    c.say("chat", "line", { id = line.id, what = "reply" })
+    eq(line.reply == true, #c.prompts > before, "the button of " .. text)
+    quiet(c)
+    return c.prompts[before + 1]
+  end
+  eq(answer("newbie", "tam", "[Newbie] Tam smiles.", { "[Newbie] ", "" }), nil, "somebody's social")
+  eq(answer("newbie", "rowena", "[Newbie] Rowena smiles.", { "[Newbie] ", "" }), nil, "the player's social")
+  eq(answer("newbie", "tam", "[Newbie Tam] hi", { "[Newbie ", "]" }, "a7"), "channel newbie reply a7 ")
+  eq(answer("newbie", "tam", "[Newbie Tam] hi"), "channel newbie reply Tam ")
+end)
+
+test("only what somebody else says is unread", function()
+  local c = on("newbie", "ninja", "ninjakanbu", "fighter")
+  c.say("chat", "tab", { id = "tells" })
+  local function news(...)
+    local before = tonumber(c.last("chat", "tabs").tabs[1].note) or 0
+    hear(c, ...)
+    return (tonumber(c.last("chat", "tabs").tabs[1].note) or 0) - before
+  end
+  for _, line in ipairs({
+    { "newbie", "rowena", "[Newbie Rowena] hi" }, { "Local", 0, "You say: hi" },
+    { "Tell", "rowena", "You tell Tam: hi" },
+    { "newbie", "rowena", "[Newbie] Rowena waves.", { "[Newbie] ", "" } },
+    { "newbie", "", "Newbie, Rowena smiles.", { "Newbie, ", "" } },
+    { "Party", "rowena", "Party, Rowena: ready", { "Party, ", "" } },
+  }) do
+    eq(news(unpack(line)), 0, line[3])
+  end
+  for _, line in ipairs({
+    { "newbie", "tam", "[Newbie Tam] Rowena!" }, { "Tell", "tam", "Tam tells you: Rowena!" },
+    { "Party", "", "[Party] The party is disbanded.", { "[Party]", "" } },
+    { "ninjakanbu", "", "Someone <Kanbu> You there?", { "", " <Kanbu>" } },
+    { "ninjakanbu", "", "Someone <Kanbu> Rowena rocks", { "", " <Kanbu>" } },
+    { "ninja", "", "Genin Someone > Ninja >> You there?", { "", " > Ninja >>" } },
+    { "fighter", "", "Fighter =Captain Someone= You there?", { "Fighter =", "=" } },
+    { "Party", "", "[Party: Someone] You there?", { "[Party: ", "]" } },
+  }) do
+    eq(news(unpack(line)), 1, line[3])
+  end
   quiet(c)
 end)
 
