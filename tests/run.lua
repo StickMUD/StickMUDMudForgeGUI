@@ -330,6 +330,8 @@ test("each effect and color of a message, a group, a link and a heading is one c
   d.click("back")
   d.click("page links")
   d.click("set links focus")
+  eq(d.view().blocks[2].look, { color = "#66ccff", back = "#000000", bold = true, lines = "underline", kind = "dotted",
+    line = "#66ccff" })
   d.click("underline wavy")
   d.click("back")
   d.click("page styles")

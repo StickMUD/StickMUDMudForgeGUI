@@ -137,6 +137,8 @@
     if (look.bold) node.style.fontWeight = 700;
     if (look.italic) node.style.fontStyle = "italic";
     if (/^[a-z -]+$/.test(look.lines || "")) node.style.textDecorationLine = look.lines;
+    if (/^(wavy|dotted|dashed)$/.test(look.kind || "")) node.style.textDecorationStyle = look.kind;
+    node.style.textDecorationColor = hexed(look.line);
     return node;
   }
   // Black or white, whichever is easier to read on a color.

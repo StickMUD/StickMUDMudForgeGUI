@@ -42,7 +42,8 @@ local function painted(look)
       lines[#lines + 1] = one[2]
     end
   end
-  return { color = fore, back = back, bold = on.bold and true or nil, italic = on.italic and true or nil,
+  local kind = on.underline ~= "on" and on.underline or nil
+  return { kind = kind, line = display.hex(look.line), color = fore, back = back, bold = on.bold and true or nil, italic = on.italic and true or nil,
     lines = lines[1] and table.concat(lines, " ") or nil }
 end
 
