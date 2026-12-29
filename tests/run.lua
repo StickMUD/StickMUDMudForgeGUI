@@ -61,6 +61,18 @@ test("the looks of the supporter service are not asked for", function()
   eq(count(c.gmcpSent, "Core.Supports.Add ["), 1, "declarations")
 end)
 
+test("nor are they when the client writes a space after each comma", function()
+  local c = client()
+  local encode = c.world.json.encode
+  c.world.json.encode = function(value) return (encode(value):gsub(',"', ', "')) end
+  c.load()
+  c.connect()
+  c.receive("Char.Name", { name = "Rowena", fullname = "Rowena" })
+  local sent = c.gmcpSent[1]
+  assert(sent:find('^Core%.Supports%.Add %["Core 1", "Char 1", .*"%]$'), sent)
+  assert(not sent:find("Char.Look", 1, true), sent)
+end)
+
 test("installed in mid-session, it asks at once and not again at the next message", function()
   local c = client()
   c.session = { connected = true }

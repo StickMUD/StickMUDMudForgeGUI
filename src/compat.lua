@@ -43,7 +43,7 @@ StickMUD.looks = { active = function() return false end, use = function() return
 local sendToGame = sendGMCP
 
 function sendGMCP(text)
-  sendToGame((text:gsub(',"Char%.Look 1"', "")))
+  sendToGame((text:gsub(',%s*"Char%.Look 1"', "")))
 end
 
 -- MudForge does not say when GMCP is agreed on, and what is sent before that is lost. The game's first message shows it.
