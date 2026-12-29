@@ -139,10 +139,12 @@ local function canTalk(line)
   return true
 end
 
--- The command that answers a line, or nil. A game that gives no ids finds the talker's last line by the name.
+-- The command that answers a line, or nil. A game that gives no ids finds the talker's last line by the name. One that
+-- sends tags gives ids too, and a line of it without one, such as a social, takes no reply.
 local function replyTo(line)
   local target = line.replyId
-  if not target and findName(line) and not line.game.givesIds and canTalk(line) and not noReplies[line.channel] then
+  if not target and not line.tag and findName(line) and not line.game.givesIds and canTalk(line)
+    and not noReplies[line.channel] then
     target = line.who:match("^[A-Za-z]+$")
   end
   if target and line.channel:find("^[@&]?[A-Za-z0-9_-]+$") then

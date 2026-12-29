@@ -340,6 +340,23 @@ test("a tag that does not fit the line is as good as none", function()
   quiet(c)
 end)
 
+test("a line with a tag takes a reply only by its id", function()
+  local function answer(channel, talker, text, tag, id)
+    local c = on("newbie")
+    c.receive("Comm.Channel.Text", { channel = channel, talker = talker, text = text, tag = tag, reply_id = id })
+    c.advance(0)
+    local line, before = c.last("chat", "lines").lines[1], #c.prompts
+    c.say("chat", "line", { id = line.id, what = "reply" })
+    eq(line.reply == true, #c.prompts > before, "the button of " .. text)
+    quiet(c)
+    return c.prompts[before + 1]
+  end
+  eq(answer("newbie", "tam", "[Newbie] Tam smiles.", { "[Newbie] ", "" }), nil, "somebody's social")
+  eq(answer("newbie", "rowena", "[Newbie] Rowena smiles.", { "[Newbie] ", "" }), nil, "the player's social")
+  eq(answer("newbie", "tam", "[Newbie Tam] hi", { "[Newbie ", "]" }, "a7"), "channel newbie reply a7 ")
+  eq(answer("newbie", "tam", "[Newbie Tam] hi"), "channel newbie reply Tam ")
+end)
+
 test("only what somebody else says is unread", function()
   local c = on("newbie", "ninja", "ninjakanbu", "fighter")
   c.say("chat", "tab", { id = "tells" })
