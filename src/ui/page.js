@@ -130,15 +130,20 @@
   // Words as the game would write them. Only a plain color goes into the page.
   const hexed = (color) => (/^#[0-9a-f]{6}$/i.test(color) ? color : "");
   function sample(text, look, options) {
-    const node = el("span", { class: "sample", ...options }, text);
+    // Each line has a kind of its own, so each has an element of its own.
+    const lined = list(look && look.lines).filter((one) => /^(underline|line-through|overline)$/.test(one.at)).reduce((inner, one) => {
+      const line = el("span", null, inner);
+      line.style.textDecorationLine = one.at;
+      if (/^(wavy|dotted|dashed)$/.test(one.kind || "")) line.style.textDecorationStyle = one.kind;
+      line.style.textDecorationColor = hexed(look.line);
+      return line;
+    }, text);
+    const node = el("span", { class: "sample", ...options }, lined);
     if (!look) return node;
     node.style.color = hexed(look.color);
     node.style.backgroundColor = hexed(look.back);
     if (look.bold) node.style.fontWeight = 700;
     if (look.italic) node.style.fontStyle = "italic";
-    if (/^[a-z -]+$/.test(look.lines || "")) node.style.textDecorationLine = look.lines;
-    if (/^(wavy|dotted|dashed)$/.test(look.kind || "")) node.style.textDecorationStyle = look.kind;
-    node.style.textDecorationColor = hexed(look.line);
     return node;
   }
   // Black or white, whichever is easier to read on a color.

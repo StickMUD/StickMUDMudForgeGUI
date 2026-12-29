@@ -38,13 +38,13 @@ local function painted(look)
   end
   for _, one in ipairs({ { "underline", "underline" }, { "strikethru", "line-through" },
     { "strikethrough", "line-through" }, { "overline", "overline" } }) do
-    if on[one[1]] then
-      lines[#lines + 1] = one[2]
+    local kind = on[one[1]]
+    if kind then
+      lines[#lines + 1] = { at = one[2], kind = kind ~= "on" and kind or nil }
     end
   end
-  local kind = on.underline ~= "on" and on.underline or nil
-  return { kind = kind, line = display.hex(look.line), color = fore, back = back, bold = on.bold and true or nil, italic = on.italic and true or nil,
-    lines = lines[1] and table.concat(lines, " ") or nil }
+  return { line = display.hex(look.line), color = fore, back = back, bold = on.bold and true or nil, italic = on.italic and true or nil,
+    lines = lines[1] and lines or nil }
 end
 
 local function gagPicks(item)

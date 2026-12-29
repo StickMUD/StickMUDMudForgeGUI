@@ -513,8 +513,12 @@ test("each effect and color of a message, a group, a link and a heading is one c
   d.click("back")
   d.click("page links")
   d.click("set links focus")
-  eq(d.view().blocks[2].look, { color = "#66ccff", back = "#000000", bold = true, lines = "underline", kind = "dotted",
-    line = "#66ccff" })
+  eq(d.view().blocks[2].look, { color = "#66ccff", back = "#000000", bold = true, line = "#66ccff",
+    lines = { { at = "underline", kind = "dotted" } } })
+  c.receive("Char.Display.Update", { links = { focus = { underline = "wavy", strikethrough = "dotted", overline = "on" } } })
+  c.advance(0)
+  eq(d.view().blocks[2].look, { back = "#000000", lines = { { at = "underline", kind = "wavy" },
+    { at = "line-through", kind = "dotted" }, { at = "overline" } }, color = "#c0c0c0" })
   d.click("underline wavy")
   d.click("back")
   d.click("page styles")
