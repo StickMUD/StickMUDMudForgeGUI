@@ -4,7 +4,7 @@ StickMUD.compat = StickMUD.compat or {}
 
 local compat = StickMUD.compat
 
-yajl = { to_string = json.encode }
+yajl = { to_string = json.encode, to_value = json.decode }
 
 function getEpoch()
   return os.time()
@@ -32,26 +32,45 @@ function table.contains(list, wanted)
   return false
 end
 
--- The supporter service, which only the GUI for Mudlet asks so far. Until this one does, the game must not hear that it
--- could: it would no longer send the flair of players with their names.
-local function nothing()
-end
-
-StickMUD.looks = { active = function() return false end, use = function() return false end, leave = nothing,
-  forget = nothing, show = nothing, takePass = nothing }
-
-local sendToGame = sendGMCP
-
-function sendGMCP(text)
-  sendToGame((text:gsub(',%s*"Char%.Look 1"', "")))
-end
-
+-- Events of Mudlet that MudForge doesn't have. This file raises them, under names that no other plugin listens to.
 -- MudForge does not say when GMCP is agreed on, and what is sent before that is lost. The game's first message shows it.
-local agreed = "stickmud.gmcpAgreed"
+local agreed, done, failed = "stickmud.gmcpAgreed", "stickmud.httpDone", "stickmud.httpFailed"
+local own = { sysProtocolEnabled = agreed, sysGetHttpDone = done, sysGetHttpError = failed }
 local register = registerAnonymousEventHandler
 
 function registerAnonymousEventHandler(event, handler, oneShot)
-  return register(event == "sysProtocolEnabled" and agreed or event, handler, oneShot)
+  return register(own[event] or event, handler, oneShot)
+end
+
+-- MudForge asks the player about each new domain, and the question names only the package and the address.
+local function explain(url)
+  if not StickMUD.settings.get("webTip") then
+    StickMUD.settings.set("webTip", true)
+    echo("MudForge may ask whether StickMUD can reach " .. url:match("^https?://([^/:]+)")
+      .. ". The hearts, colors and words of players come from there. If you deny it, you just don't see them.", "#dfb250")
+  end
+end
+
+-- What follows the # only tells the caller which request it was. There is no putHTTP, as MudForge has only get and post.
+function getHTTP(address, headers)
+  local url = address:gsub("#.*$", "")
+  explain(url)
+  http.get(url, next(headers) and headers or nil, function(status, body, problem)
+    -- A refusal comes before http.get returns, and Mudlet's events never do.
+    tempTimer(0, function()
+      local looks = StickMUD.looks
+      if body and status == 200 then
+        -- MudForge waits longer for the player's yes than looks for an answer. So it asks again, without its usual wait.
+        if not looks.current or looks.current.address ~= address then
+          looks.again = 0
+        end
+        raiseEvent(done, address, body)
+      else
+        raiseEvent(failed, problem or "status " .. tostring(status), address)
+      end
+    end)
+  end)
+  return true, address
 end
 
 local function heard()

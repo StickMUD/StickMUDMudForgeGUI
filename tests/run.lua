@@ -53,24 +53,183 @@ test("the game is asked for its messages once GMCP is there, on every connection
   quiet(c)
 end)
 
-test("the looks of the supporter service are not asked for", function()
+local bob, rowena = ("b"):rep(32), ("a"):rep(32)
+local address = "https://supporters.stickmud.com"
+
+-- A session in a game that uses the supporter service, with the list of players in front.
+local function served(options)
+  local c = scene.signIn(options)
+  c.receive("Char.Look.Info", { id = rowena, url = address })
+  c.receive("Game.Players.List", { { name = "bob", id = bob, race = "elf", guild = "mage", level = 88, gender = "male" },
+    { name = "rowena", id = rowena, race = "human", guild = "druid", level = 60, gender = "female" } })
+  c.say("panels", "tab", { id = "players" })
+  return c
+end
+local function row(c, name)
+  return find(c.last("panels", "view", "players").view.rows, name)
+end
+local dressed = { looks = { [bob] = { marks = { "heart", "line" }, words = "Ask me about ships",
+  flair = { card = "fire", name = "gold", banner = "wind", frame = "stars", scene = "earth" } } } }
+local function answer(c, body)
+  c.http[#c.http].answer(200, type(body) == "string" and body or require("json").encode(body))
+  c.advance(0)
+end
+
+test("the game hears that the looks come from the supporter service", function()
   local c = scene.signIn()
-  for _, text in ipairs(c.gmcpSent) do
-    assert(not text:find("Char.Look", 1, true), text)
-  end
   eq(count(c.gmcpSent, "Core.Supports.Add ["), 1, "declarations")
+  assert(c.gmcpSent[1]:find('"Char.Look 1"', 1, true), c.gmcpSent[1])
+  eq(#c.http, 0, "requests before the game names the service")
 end)
 
-test("nor are they when the client writes a space after each comma", function()
+test("the list of players shows what the service says of them", function()
+  local c = served()
+  eq(#c.http, 1, "requests")
+  local ids = c.http[1].url:match("^https://supporters%.stickmud%.com/looks%?ids=([0-9a-f,]+)$")
+  assert(ids and ids:find(bob, 1, true) and ids:find(rowena, 1, true) and #ids == 65, c.http[1].url)
+  eq(row(c, "Bob").heart, nil)
+  answer(c, dressed)
+  eq({ row(c, "Bob").heart, row(c, "Bob").note, row(c, "Bob").color }, { true, "Ask me about ships", "gold" })
+  assert(row(c, "Bob").banner:find("banners/wind", 1, true))
+  eq({ row(c, "Rowena").heart, row(c, "Rowena").color }, {})
+  quiet(c)
+end)
+
+test("a card has the heart and the look of the service", function()
+  local c = served()
+  answer(c, dressed)
+  c.say("panels", "call", { id = row(c, "Bob").call })
+  c.receive("Game.Players.Info", { name = "bob", id = bob, level = 88, race = "elf", guild = "mage", gender = "male" })
+  c.advance(0)
+  local card = c.last("panels", "card").card
+  eq({ card.heart, card.words, card.band, card.color }, { true, "Ask me about ships", "fire", "gold" })
+  assert(card.frame:find("frames/stars.png", 1, true) and card.scene:find("scenes/earth.jpg", 1, true))
+  quiet(c)
+end)
+
+test("an open card asks again for a look that is a minute old", function()
+  local c = served()
+  answer(c, dressed)
+  c.advance(70)
+  eq(#c.http, 1, "requests of the list")
+  c.say("panels", "call", { id = row(c, "Bob").call })
+  eq(#c.http, 2, "requests with the card")
+  answer(c, { looks = { [bob] = { words = "Gone fishing" } } })
+  eq({ c.last("panels", "card").card.words, c.last("panels", "card").card.heart }, { "Gone fishing" })
+end)
+
+test("nobody is asked about once their list and card are gone", function()
+  local c = served()
+  answer(c, dressed)
+  c.say("panels", "call", { id = row(c, "Bob").call })
+  c.say("panels", "tab", { id = "room" })
+  c.advance(130)
+  assert(c.http[#c.http].url:find("ids=" .. bob .. "$"), "only the card's player: " .. c.http[#c.http].url)
+  answer(c, dressed)
+  c.say("panels", "closeCard")
+  local before = #c.http
+  c.advance(1000)
+  eq(#c.http, before, "requests")
+end)
+
+test("the second window keeps the list of players asking", function()
+  local c = served({ saved = { settings = { second = true } } })
+  answer(c, dressed)
+  c.say("panels", "tab", { id = "room" })
+  c.advance(130)
+  eq(#c.http, 2, "requests")
+  answer(c, dressed)
+  c.type("gui second off")
+  c.advance(1000)
+  eq(#c.http, 2, "requests")
+end)
+
+test("a card goes with the second window that it is in", function()
+  local c = served({ saved = { settings = { second = true } } })
+  answer(c, dressed)
+  c.say("panels", "tab", { id = "room" })
+  c.say("panels2", "call", { id = find(c.last("panels2", "view", "players").view.rows, "Bob").call })
+  eq(c.last("panels2", "card").card.name, "Bob")
+  c.type("gui second off")
+  local before = #c.http
+  c.advance(1000)
+  eq(#c.http, before, "requests")
+  quiet(c)
+end)
+
+test("a card in the first window stays when the second goes", function()
+  local c = served({ saved = { settings = { second = true } } })
+  answer(c, dressed)
+  c.say("panels", "call", { id = row(c, "Bob").call })
+  c.type("gui second off")
+  eq(c.last("panels", "card").card.name, "Bob")
+end)
+
+test("a player who takes long to allow the service sees the looks at once", function()
+  local c = served()
+  c.advance(25)
+  eq(#c.http, 1, "requests while MudForge asks")
+  answer(c, dressed)
+  c.advance(2)
+  eq(#c.http, 2, "requests")
+  answer(c, dressed)
+  eq(row(c, "Bob").heart, true)
+  quiet(c)
+end)
+
+test("a player who refuses the service plays on without looks, and is asked less and less", function()
   local c = client()
-  local encode = c.world.json.encode
-  c.world.json.encode = function(value) return (encode(value):gsub(',"', ', "')) end
+  c.denied = true
   c.load()
   c.connect()
   c.receive("Char.Name", { name = "Rowena", fullname = "Rowena" })
-  local sent = c.gmcpSent[1]
-  assert(sent:find('^Core%.Supports%.Add %["Core 1", "Char 1", .*"%]$'), sent)
-  assert(not sent:find("Char.Look", 1, true), sent)
+  c.receive("Char.Look.Info", { id = rowena, url = address })
+  c.receive("Game.Players.List", { { name = "bob", id = bob, race = "elf", guild = "mage", level = 88 } })
+  c.say("panels", "tab", { id = "players" })
+  eq(row(c, "Bob").note, "88 elf mage")
+  c.advance(3600)
+  assert(#c.http >= 5 and #c.http <= 12, #c.http .. " requests in an hour")
+  quiet(c)
+end)
+
+test("an error or nonsense of the service changes nothing", function()
+  for _, wrong in ipairs({ { 500, '{"error": "no"}' }, { 503, '{"looks": {}}' }, { 200, "<html>" }, { 200, "" }, { 0, nil, "timeout" }, { 429, "slow down" } }) do
+    local c = served()
+    c.http[1].answer(wrong[1], wrong[2], wrong[3])
+    c.advance(0)
+    eq(row(c, "Bob").note, "88 elf mage")
+    c.advance(61)
+    eq(#c.http, 2, "requests after " .. wrong[1])
+    answer(c, dressed)
+    eq(row(c, "Bob").heart, true)
+    quiet(c)
+  end
+end)
+
+test("only an address of StickMUD is asked", function()
+  local c = scene.signIn()
+  c.receive("Char.Look.Info", { id = rowena, url = "https://stickmud.com.example.com" })
+  c.receive("Game.Players.List", { { name = "bob", id = bob } })
+  c.say("panels", "tab", { id = "players" })
+  eq(#c.http, 0, "requests")
+end)
+
+test("why MudForge asks about the service is said once in a world", function()
+  local c = served()
+  eq(count(c.echoed, "MudForge may ask"), 1, "tips")
+  assert(c.echoed[#c.echoed]:find("supporters.stickmud.com", 1, true))
+  answer(c, dressed)
+  c.advance(1000)
+  eq(count(c.echoed, "MudForge may ask"), 1, "tips")
+  eq(count(served({ saved = c.saved }).echoed, "MudForge may ask"), 0, "tips in the next session")
+end)
+
+test("a game without the service sends the looks itself", function()
+  local c = scene.busy()
+  c.say("panels", "tab", { id = "players" })
+  eq(row(c, "Bob").heart, true)
+  eq(#c.http, 0, "requests")
+  eq(count(c.echoed, "MudForge may ask"), 0, "tips")
 end)
 
 test("installed in mid-session, it asks at once and not again at the next message", function()
@@ -443,14 +602,6 @@ local function colors()
   c.sent = {}
   return c, d
 end
-
-test("the looks of the supporter service are not asked for", function()
-  local c = scene.signIn()
-  for _, text in ipairs(c.gmcpSent) do
-    assert(not text:find("Char.Look", 1, true), text)
-  end
-  eq(count(c.gmcpSent, "Core.Supports.Add ["), 1, "declarations")
-end)
 
 test("gui colors opens the panel, which asks for the long list once", function()
   local c = scene.signIn()

@@ -9,8 +9,8 @@ import subprocess
 import sys
 
 SHARED = [
-    "Core_Bus", "Core_Timers", "Core_Realms", "Core_State", "Core_Display", "Parts_Things", "Panel_Room", "Panel_Bag",
-    "Panel_Effects", "Panel_Skills", "Panel_Players", "Panel_Events", "Panel_Help",
+    "Core_Bus", "Core_Timers", "Core_Realms", "Core_State", "Core_Looks", "Core_Display", "Parts_Things", "Panel_Room",
+    "Panel_Bag", "Panel_Effects", "Panel_Skills", "Panel_Players", "Panel_Events", "Panel_Help",
 ]
 
 root = pathlib.Path(__file__).resolve().parent.parent

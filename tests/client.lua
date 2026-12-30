@@ -4,7 +4,7 @@ local json = require("json")
 local function client(options)
   options = options or {}
   local c = { now = 1700000000, widgets = {}, sent = {}, gmcpSent = {}, echoed = {}, logged = {}, prompts = {},
-    saved = options.saved or {}, session = nil }
+    saved = options.saved or {}, session = nil, http = {} }
   local world, handlers, timers, aliases, serial = {}, {}, {}, {}, 0
   local function id(word)
     serial = serial + 1
@@ -23,6 +23,16 @@ local function client(options)
   world.os = { time = function(at) return at and os.time(at) or c.now end, date = os.date, clock = os.clock }
   world.json = { encode = json.encode, decode = json.decode }
   world.gmcp = {}
+  -- MudForge has get and post, and no other. While c.denied is set the player has refused the domain, and then the
+  -- callback runs before the call returns.
+  world.http = { get = function(url, headers, callback)
+    assert(type(url) == "string" and url:find("^https://"), "Only HTTPS URLs are allowed")
+    assert(headers == nil or type(headers) == "table", "headers")
+    c.http[#c.http + 1] = { url = url, headers = headers, answer = callback }
+    if c.denied then
+      callback(0, nil, "Permission denied")
+    end
+  end }
 
   function world.loadModule(path)
     local module = assert(loadfile("dist/plugin/" .. path))
