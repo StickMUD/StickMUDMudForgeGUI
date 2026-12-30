@@ -4,7 +4,48 @@ StickMUD.compat = StickMUD.compat or {}
 
 local compat = StickMUD.compat
 
-yajl = { to_string = json.encode, to_value = json.decode }
+-- MudForge leaves a null out, and to the supporter service it says that something is free. So each null outside of quotes
+-- is read as a text that nobody sends, and that becomes yajl.null. JSON takes a control character only when it is escaped.
+local mark, written = "\1null\1", [["\u0001null\u0001"]]
+
+local function marked(text)
+  local made, at = {}, 1
+  while true do
+    local quote = text:find('"', at, true)
+    made[#made + 1] = text:sub(at, (quote or 0) - 1):gsub("null", written)
+    if not quote then
+      return table.concat(made)
+    end
+    local last = quote
+    repeat
+      last = text:find('["\\]', last + 1)
+      local escaped = last and text:sub(last, last) == "\\"
+      last = escaped and last + 1 or last
+    until not escaped
+    if not last then
+      return text
+    end
+    made[#made + 1] = text:sub(quote, last)
+    at = last + 1
+  end
+end
+
+local function unmarked(value)
+  if value == mark then
+    return yajl.null
+  elseif type(value) == "table" then
+    for key, one in pairs(value) do
+      value[key] = unmarked(one)
+    end
+  end
+  return value
+end
+
+yajl = { null = {}, to_string = json.encode }
+
+function yajl.to_value(text)
+  return unmarked(json.decode(marked(text)))
+end
 
 function getEpoch()
   return os.time()
@@ -35,7 +76,8 @@ end
 -- Events of Mudlet that MudForge doesn't have. This file raises them, under names that no other plugin listens to.
 -- MudForge does not say when GMCP is agreed on, and what is sent before that is lost. The game's first message shows it.
 local agreed, done, failed = "stickmud.gmcpAgreed", "stickmud.httpDone", "stickmud.httpFailed"
-local own = { sysProtocolEnabled = agreed, sysGetHttpDone = done, sysGetHttpError = failed }
+local own = { sysProtocolEnabled = agreed, sysGetHttpDone = done, sysGetHttpError = failed,
+  sysPutHttpDone = "stickmud.putDone", sysPutHttpError = "stickmud.putFailed" }
 local register = registerAnonymousEventHandler
 
 function registerAnonymousEventHandler(event, handler, oneShot)
@@ -51,25 +93,42 @@ local function explain(url)
   end
 end
 
--- What follows the # only tells the caller which request it was. There is no putHTTP, as MudForge has only get and post.
-function getHTTP(address, headers)
-  local url = address:gsub("#.*$", "")
-  explain(url)
-  http.get(url, next(headers) and headers or nil, function(status, body, problem)
-    -- A refusal comes before http.get returns, and Mudlet's events never do.
+-- The service itself answers an error with an object that says so. MudForge does not tell the answer's headers, by which
+-- looks would know.
+local function responseOf(body)
+  local read, data = pcall(json.decode, body or "")
+  return read and type(data) == "table" and data.error and { headers = { ["Content-Type"] = "application/json" } } or nil
+end
+
+-- For the one callback of a request. What follows the # of the address only tells the caller which request it was.
+local function answers(address, good, bad)
+  return function(status, body, problem)
+    -- A refusal comes before the call returns, and Mudlet's events never do.
     tempTimer(0, function()
       local looks = StickMUD.looks
       if body and status == 200 then
         -- MudForge waits longer for the player's yes than looks for an answer. So it asks again, without its usual wait.
         if not looks.current or looks.current.address ~= address then
-          looks.again = 0
+          looks.again, looks.tierAgain = 0, 0
         end
-        raiseEvent(done, address, body)
+        raiseEvent(good, address, body)
       else
-        raiseEvent(failed, problem or "status " .. tostring(status), address)
+        raiseEvent(bad, problem or "status " .. tostring(status), address, responseOf(body))
       end
     end)
-  end)
+  end
+end
+
+function getHTTP(address, headers)
+  local url = address:gsub("#.*$", "")
+  explain(url)
+  http.get(url, next(headers) and headers or nil, answers(address, done, failed))
+  return true, address
+end
+
+-- MudForge has only get and post, and the service takes a post for a put.
+function putHTTP(body, address, headers)
+  http.post((address:gsub("#.*$", "")), body, headers, answers(address, own.sysPutHttpDone, own.sysPutHttpError))
   return true, address
 end
 

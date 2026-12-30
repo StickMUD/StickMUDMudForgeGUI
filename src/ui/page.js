@@ -44,15 +44,32 @@
     return image;
   }
   const face = (path) => (path ? picture(path, "face") : el("span", { class: "face", "aria-hidden": "true" }, icon("person")));
+  // What was typed goes out after a moment, or before the next click.
+  let waiting = null, waits = 0;
+  function sendTyped() {
+    clearTimeout(waits);
+    if (waiting) say("input", waiting);
+    waiting = null;
+  }
   // A button if there is something to click, else what it would hold.
   function press(call, options, ...children) {
     if (!call) return el(options.tag || "div", { ...options, tag: null }, ...children);
-    return el("button", { ...options, tag: null, click: () => say("call", { id: call }) }, ...children);
+    return el("button", { ...options, tag: null, click: () => { sendTyped(); say("call", { id: call }); } }, ...children);
   }
-  function nameOf(text, color) {
-    const colors = several[color] && several[color][mode];
-    const node = el("span", { class: colors ? "several" : null }, String(text));
-    if (colors) node.style.backgroundImage = `linear-gradient(90deg, ${colors.join(", ")})`;
+  // The color of the light that goes over a name in a theme's colors.
+  const lights = { wildfire: "ink", wildwood: "water", starfall: "earth", warlord: "fire", bones: "spirit", clockwork: "spirit", harlequin: "spirit" };
+  function nameOf(text, color, moves) {
+    const colors = several[color] && several[color][mode], letters = String(text).length;
+    const node = el("span", { class: moves ? "several gleam" : colors ? "several" : null }, String(text));
+    const base = `linear-gradient(90deg, ${colors ? colors.join(", ") : Array(2).fill(color ? tint(color) : "var(--ink)").join(", ")})`;
+    if (moves) {
+      const seconds = (letters + 16) / 10;
+      node.style.setProperty("--light", `var(--${colors ? lights[color] || "or" : color === "gold" ? "ink" : "or"})`);
+      node.style.setProperty("--base", base);
+      // It goes on where it was when the name is drawn again.
+      node.style.animationDuration = `${seconds}s`;
+      node.style.animationDelay = `${-(Date.now() / 1000 % seconds)}s`;
+    } else if (colors) node.style.backgroundImage = base;
     else if (color) node.style.color = tint(color);
     return node;
   }
@@ -72,7 +89,7 @@
   function row(one) {
     if (one.heading) return el("h3", { class: "heading" }, one.text);
     const actions = list(one.actions);
-    const words = el("span", { class: "words" + (one.dim ? " dim" : "") }, nameOf(one.text, one.color),
+    const words = el("span", { class: "words" + (one.dim ? " dim" : "") }, nameOf(one.text, one.color, one.moves),
       one.tag && el("span", { class: "tag" }, one.tag), one.heart && el("span", { class: "heart" }, icon("heart_full")),
       one.note && el("span", { class: "note" }, one.note));
     const main = press(one.call, { class: "main", title: one.tip, "aria-label": one.call ? one.name : null, "data-k": one.key },
@@ -157,7 +174,52 @@
   const picks = (one) => el("div", { class: "picks", role: "group", "aria-label": one.name }, ...list(one.picks).map(pick));
   Object.assign(blocks, {
     bar: (one) => el("div", { class: "find bar" }, ...list(one.buttons).map((button) => press(button.call,
-      { class: "plain", title: button.name, "data-k": button.key }, button.text))),
+      { class: "plain" + (button.strong && !button.off ? " strong" : ""), title: button.name, "data-k": button.key,
+        "aria-disabled": button.off ? "true" : null }, button.text)),
+      one.says && el("p", { "aria-hidden": "true" }, one.says)),
+    // The same element while nothing on it changes, or what moves would begin anew.
+    card: (one) => {
+      const old = body.querySelector(".stage"), known = mode + JSON.stringify(one.card);
+      if (old && old.known === known) return old;
+      const stage = dressed(one.card), sweep = one.card.finery && one.card.finery.sweep;
+      stage.known = known;
+      stage.sweeps = sweep ? sweep.path : "";
+      if (old && sweep && old.sweeps !== stage.sweeps) play(stage, sweep);
+      return stage;
+    },
+    row: (one) => row(one.row),
+    // The same element each time, so that a screen reader hears what changes in it. One that is only spoken stands
+    // for the words in the bar.
+    status: (one) => {
+      const node = body.querySelector(".status") || el("p", { role: "status" });
+      node.className = (one.spoken ? "unseen" : "hint") + " status";
+      if (node.textContent !== one.text) node.textContent = one.text;
+      return node;
+    },
+    // It stays too while the player types, until the text comes from somewhere else. What was typed and is not sent yet
+    // is newer than that text.
+    field: (one) => {
+      const old = body.querySelector(".field");
+      if (old && waiting) old.dataset.set = one.set;
+      if (old && old.dataset.set === String(one.set)) {
+        // Nobody types here, so this was typed in the other window.
+        const input = old.querySelector("input");
+        if (!waiting && !(document.hasFocus() && document.activeElement === input)) input.value = one.value || "";
+        return old;
+      }
+      const panel = front;
+      const input = el("input", { placeholder: one.hint, "data-k": one.key, spellcheck: "true", "aria-label": `${one.title}. ${one.hint}` });
+      input.value = one.value || "";
+      input.addEventListener("input", () => {
+        waiting = { panel, text: input.value };
+        clearTimeout(waits);
+        waits = setTimeout(sendTyped, 150);
+      });
+      return el("div", { class: "field", "data-set": one.set }, el("span", { "aria-hidden": "true" }, one.title), input);
+    },
+    choices: (one) => el("div", { class: "swatches choices", role: "group", "aria-label": one.name }, ...list(one.choices).map((choice) =>
+      press(choice.call, { class: "pick", "aria-pressed": String(choice.chosen === true), "aria-label": choice.name, "data-k": choice.key },
+        choice.image && picture(choice.image, "thumb"), nameOf(choice.text, choice.color), choice.note && el("small", null, choice.note)))),
     fold: (one) => press(one.call, { class: "heading fold", "aria-expanded": String(one.open === true), "data-k": one.key }, one.text),
     hint: (one) => el("p", { class: "hint" }, one.text),
     picks: (one) => el("div", { class: "pickrow" }, one.title && el("span", null, one.title), picks(one)),
@@ -254,7 +316,12 @@
       else if (!view.room && view.empty) made.push(el("p", { class: "nothing" }, view.empty));
     }
     for (const node of [...body.children]) if (!made.includes(node)) node.remove();
-    for (const node of made) if (node !== kept) body.append(node);
+    // What stays is not moved, or it would lose the focus.
+    let next = body.firstChild;
+    for (const node of made) {
+      if (node === next) next = next.nextSibling;
+      else body.insertBefore(node, next);
+    }
     drawn = spot;
     body.scrollTop = at;
     if (held && (same || view.at) && document.activeElement === document.body) {
@@ -293,6 +360,119 @@
 
   // ---- The card and the question ----------------------------------------------------------------------------------
 
+  function cardTop(card) {
+    const signs = [card.staff && "Staff", card.away && "Away", card.pk && "PK"].filter(Boolean);
+    const { scene, frame, moves } = card.finery || {}, moving = moves && !calm.matches;
+    const band = el("div", { class: "band" }, scene && picture(scene.still, "scene"),
+      scene && moving && el("img", { srcset: `${scene.moving} 2x`, alt: "", class: "stirs" }));
+    const top = el("div", { class: "top" + (scene ? " pictured" : "") + (frame ? " framed" : "") }, band,
+      el("div", { class: "head" },
+        el("div", { class: "portrait" }, face(card.portrait), frame && picture(moving ? frame.moving : frame.still, "frame")),
+        el("div", { class: "beside" }, signs[0] && el("div", { class: "signs" }, ...signs.map((sign) => el("span", null, sign))),
+          card.words && el("div", { class: "slip" }, card.words))),
+      el("h2", null, nameOf(card.name, card.color, moving), card.tag && el("span", { class: "tag" }, card.tag),
+        card.heart && el("span", { class: "heart", title: "Supports StickMUD" }, icon("heart_full"))),
+      el("div", { class: "dim" }, card.who));
+    const color = String(card.band || "gold").replace("gold", "or");
+    top.style.setProperty("--band", `var(--${tints.has(color) ? color : "or"}-fill)`);
+    if (scene) watch(band, () => placeScene(band, scene));
+    return top;
+  }
+
+  // What is around a card. The pictures of an edge have two pixels to a point.
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const edge = { long: 120, top: 65, bottom: 42, side: 50, corner: 40 }, sceneWide = 860, sceneHigh = 422, sweepSeconds = 2.32;
+  const pieces = ["edge-top", "edge-bottom", "edge-left", "edge-right", "corner-top-left", "corner-top-right", "corner-bottom-left", "corner-bottom-right"];
+  function watch(node, fn) {
+    new ResizeObserver(fn).observe(node);
+  }
+  function loaded(path) {
+    return new Promise((done, failed) => {
+      const image = new Image();
+      image.onload = () => done(image);
+      image.onerror = failed;
+      image.src = path;
+    });
+  }
+  // The scene grows with the card, and what moves on it does not.
+  function placeScene(band, scene) {
+    const wide = band.clientWidth, high = band.clientHeight, still = band.querySelector(".scene"), stirs = band.querySelector(".stirs");
+    const scale = Math.max(wide / sceneWide, high / sceneHigh), [x, y, left, below, least] = scene.at, shown = high / scale;
+    const cut = Math.max((sceneHigh - shown) * scene.sight, least - shown, 0), from = (wide - sceneWide * scale) / 2;
+    if (still) Object.assign(still.style, { width: `${sceneWide * scale}px`, left: `${from}px`, top: `${-cut * scale}px` });
+    if (stirs) Object.assign(stirs.style, { left: `${from + x * scale - left}px`, bottom: `${high - (y - cut) * scale - below}px` });
+  }
+  // An edge that stands still. A page cannot hold a moving picture, but a canvas takes only its first one.
+  function drawEdge(canvas, images, step) {
+    const wide = canvas.parentNode.clientWidth, high = canvas.parentNode.clientHeight, sharp = window.devicePixelRatio || 1;
+    const { long, top, bottom, side, corner } = edge, pen = canvas.getContext("2d");
+    canvas.width = (wide + 2 * side) * sharp;
+    canvas.height = (high + top + bottom) * sharp;
+    pen.scale(sharp, sharp);
+    pen.translate(side, top);
+    const across = wide - wide % step, down = high - high % step, left = (wide - across) / 2, above = (high - down) / 2;
+    const put = (i, x, y, w, h) => pen.drawImage(images[i], 0, 0, 2 * w, 2 * h, x, y, w, h);
+    for (let at = 0; at < across; at += long) {
+      const part = Math.min(long, across - at);
+      put(0, left + at, -top, part, top);
+      put(1, left + at, high, part, bottom);
+    }
+    for (let at = 0; at < down; at += long) {
+      const part = Math.min(long, down - at);
+      put(2, -side, above + at, side, part);
+      put(3, wide, above + at, side, part);
+    }
+    put(4, -side, -top, side + corner, top + corner);
+    put(5, wide - corner, -top, side + corner, top + corner);
+    put(6, -side, high - corner, side + corner, bottom + corner);
+    put(7, wide - corner, high - corner, side + corner, bottom + corner);
+  }
+  // They move in step, so none shows before all are here.
+  function addEdge(sheet, { path, step }, moves) {
+    Promise.all(pieces.map((piece) => loaded(`${path}${piece}@2x.gif`))).then((images) => {
+      const node = el(moves ? "div" : "canvas", { class: "edge", "aria-hidden": "true", vars: { "--step": `${step}px` } });
+      sheet.querySelector(".paper").after(node);
+      if (moves) node.append(...images.map((image, i) => {
+        const part = el("i", { class: pieces[i] });
+        part.style.backgroundImage = `url("${image.src}")`;
+        return part;
+      }));
+      else watch(sheet, () => drawEdge(node, images, step));
+    }, () => {});
+  }
+  // Lets a theme go over the card once.
+  function play(stage, { path, up }) {
+    const sheet = stage.querySelector(".sheet");
+    if (calm.matches) return;
+    // It plays only once, and under the same address it would be over the next time.
+    const sparks = `${path}sparks@2x.gif?${Date.now()}`;
+    Promise.all([loaded(`${path}sweep.png`), loaded(sparks)]).then(([band]) => {
+      const node = el("div", { class: "sweep" + (up ? " up" : ""), "aria-hidden": "true" }, el("i"), el("img", { src: sparks, alt: "" }));
+      node.firstChild.style.backgroundImage = `url("${band.src}")`;
+      node.firstChild.style.animationDuration = `${sweepSeconds}s`;
+      sheet.append(node);
+      setTimeout(() => node.remove(), sweepSeconds * 1000);
+    }, () => {});
+  }
+  function dressed(card, ...rest) {
+    const finery = card.finery || {}, moves = finery.moves && !calm.matches;
+    const sheet = el("div", { class: "sheet" }, el("div", { class: "paper" + (card.line ? " lined" : "") }, cardTop(card), ...rest),
+      finery.crest && picture(finery.crest, "crest"));
+    if (finery.edge) addEdge(sheet, finery.edge, moves);
+    const stage = el("div", { class: "stage" + (finery.edge ? " edged" : "") + (finery.crest ? " crested" : "") }, sheet);
+    stage.card = card;
+    return stage;
+  }
+  // The system can be told to reduce motion while a card is open.
+  calm.addEventListener("change", () => {
+    const held = document.activeElement;
+    for (const old of document.querySelectorAll(".stage")) {
+      const rest = old.querySelector(".rest"), stage = dressed(old.card, rest);
+      Object.assign(stage, { known: old.known, sweeps: old.sweeps });
+      old.replaceWith(stage);
+    }
+    if (held && held.isConnected && held !== document.activeElement) held.focus();
+  });
   function closeCard() {
     say("closeCard");
   }
@@ -309,17 +489,7 @@
     if (over.hidden) cardFrom = document.activeElement;
     const fresh = over.hidden || over.dataset.name !== card.name;
     over.dataset.name = card.name;
-    const signs = [card.staff && "Staff", card.away && "Away", card.pk && "PK"].filter(Boolean);
-    const top = el("div", { class: "top" + (card.scene ? " pictured" : "") }, card.scene && picture(card.scene, "scene"),
-      el("div", { class: "portrait" }, face(card.portrait), card.frame && picture(card.frame, "frame")),
-      el("div", { class: "words" }, el("h2", null, nameOf(card.name, card.color), card.tag && el("span", { class: "tag" }, card.tag),
-        card.heart && el("span", { class: "heart", title: "Supports StickMUD" }, icon("heart_full"))), el("div", null, card.who),
-      card.words && el("div", null, el("i", null, `“${card.words}”`)),
-      signs[0] && el("div", { class: "note" }, signs.join(", "))),
-      el("button", { class: "close", "aria-label": "Close", title: "Close", click: closeCard }, icon("close")));
-    const band = String(card.band || "gold").replace("gold", "or");
-    top.style.setProperty("--band", `var(--${tints.has(band) ? band : "or"}-fill)`);
-    const actions = list(card.actions), made = [top];
+    const actions = list(card.actions), made = [];
     if (actions[0]) made.push(el("div", { class: "buttons" }, ...actions.map((one) => press(one.call, { class: "plain", title: one.tip }, one.text))));
     if (card.tell) {
       const input = el("input", { placeholder: `Tell ${card.name}`, "aria-label": `Tell ${card.name}`, maxlength: 1000 });
@@ -333,8 +503,25 @@
       made.push(form);
     }
     made.push(...list(card.facts).map(blocks.fact));
-    over.replaceChildren(...made);
+    // What is worn stays while it is the same, or what moves would begin anew.
+    const { actions: _, facts: __, tell: ___, ...worn } = card, known = mode + JSON.stringify(worn), sweep = card.finery && card.finery.sweep;
+    let stage = over.querySelector(".stage");
+    if (fresh || stage.known !== known) {
+      const old = stage;
+      stage = dressed(card, el("div", { class: "rest" }));
+      stage.known = known;
+      // The button to close is not moved, or it would lose the focus.
+      if (fresh) over.replaceChildren(el("button", { class: "close", "aria-label": "Close", title: "Close", click: closeCard }, icon("close")), stage);
+      else old.replaceWith(stage);
+    }
+    stage.querySelector(".rest").replaceChildren(...made);
     over.hidden = false;
+    // The look can come after the card has opened.
+    if (fresh) over.dataset.swept = "";
+    if (sweep && !over.dataset.swept) {
+      over.dataset.swept = "yes";
+      play(stage, sweep);
+    }
     if (fresh) over.querySelector(".close").focus();
     else if (inField && over.querySelector("input")) over.querySelector("input").focus();
   }

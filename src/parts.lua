@@ -15,9 +15,22 @@ for _, race in ipairs({
   races[race] = race:gsub(" ", "-")
 end
 
-local colors = { gold = true, fire = true, water = true, earth = true, spirit = true, wildfire = true, riptide = true,
-  wildwood = true, gale = true, starfall = true, winter = true, warlord = true, bones = true, clockwork = true,
-  harlequin = true }
+local colors = { gold = true, fire = true, water = true, earth = true, spirit = true }
+-- What supporters can put around a card. An edge may end after any whole "step", in points, and a sweep goes "up" or else
+-- across.
+local themes = { wildfire = { step = 12 }, riptide = { step = 20, up = true }, wildwood = { step = 20 },
+  gale = { step = 15 }, starfall = { step = 15 }, winter = { step = 15 }, warlord = { step = 15 }, bones = { step = 15 },
+  clockwork = { step = 20 }, harlequin = { step = 20 } }
+for name in pairs(themes) do
+  colors[name] = true
+end
+-- Which part of a scene shows of what is too high for the card, from 0 for the top to 1. Then a point of the picture,
+-- how much of what moves there is left of it and below it on the card, and how far down the scene has to be in sight.
+local scenes = {
+  fire = { sight = 0.15, at = { 503, 72, 150, 40, 0 } }, water = { sight = 0.5, at = { 525, 331, 72, 18, 377 } },
+  earth = { sight = 0.1, at = { 620, 112, 6, 4, 0 } }, wind = { sight = 0.1, at = { 640, 110, 84, 24, 0 } },
+  spirit = { sight = 0.4, at = { 591, 229, 68, 14, 270 } },
+}
 
 -- ---- Pictures ---------------------------------------------------------------------------------------------------
 
@@ -40,8 +53,38 @@ function parts.framePath(name)
   return name ~= "none" and art .. "frames/" .. name .. ".png" or nil
 end
 
+function parts.crestPath(name)
+  return themes[name] and art .. "themes/" .. name .. "-crest@2x.png" or nil
+end
+
+-- For the kind "scene" what moves over the still scene, for "frame" the whole frame.
+local function movingPath(kind, name)
+  return string.format("%smovement/%s-%s@2x.gif", art, kind, name)
+end
+
+-- What the page needs to dress a card in a flair.
+function parts.finery(flair)
+  local moves = flair.movement == "on"
+  local edge, sweep, scene, frame = themes[flair.edge], themes[flair.sweep], scenes[flair.scene], flair.frame
+  frame = frame and frame ~= "none" and frame or nil
+  return {
+    moves = moves or nil,
+    frame = frame and { still = parts.framePath(frame), moving = moves and movingPath("frame", frame) or nil } or nil,
+    scene = scene and { still = parts.scenePath(flair.scene), moving = moves and movingPath("scene", flair.scene) or nil,
+      sight = scene.sight, at = scene.at } or nil,
+    edge = edge and { path = art .. "themes/" .. flair.edge .. "-", step = edge.step } or nil,
+    crest = parts.crestPath(flair.crest),
+    sweep = moves and sweep and { path = art .. "themes/" .. flair.sweep .. "-", up = sweep.up } or nil,
+  }
+end
+
 function parts.nameToken(name)
   return colors[name] and name or nil
+end
+
+-- What a word for a choice is written in: the color or the theme that it is about.
+function parts.tintOf(name)
+  return (colors[name] or name == "wind") and name or nil
 end
 
 function parts.nth(rank)
@@ -140,7 +183,7 @@ local function action(def, one)
   return { text = one.text, tip = one.tip, mark = one.mark, call = one.onClick and boards.call(def, one.onClick) or nil }
 end
 
-local function row(def, one)
+function parts.row(def, one)
   local actions = {}
   for _, made in ipairs(one.actions or {}) do
     actions[#actions + 1] = action(def, made)
@@ -148,7 +191,7 @@ local function row(def, one)
   return { key = one.key, text = one.text, note = one.note, right = one.right, icon = one.icon,
     tint = one.iconToken, name = one.name, tip = one.tip, heading = one.heading, indent = one.indent, dim = one.dim,
     portrait = one.portrait, person = one.framed ~= nil and not one.portrait or nil, framed = one.framed or nil, banner = one.banner,
-    color = one.textToken, tag = one.tag, heart = one.heart or nil, actions = actions[1] and actions or nil,
+    moves = one.moves or nil, color = one.textToken, tag = one.tag, heart = one.heart or nil, actions = actions[1] and actions or nil,
     call = one.onClick and boards.call(def, one.onClick) or nil }
 end
 
@@ -165,7 +208,7 @@ function parts.view(def)
   end
   local rows = {}
   for i, one in ipairs(box.list.rows) do
-    rows[i] = row(def, one)
+    rows[i] = parts.row(def, one)
   end
   local view = { kind = "list", rows = rows, empty = box.list.empty }
   if box.input and not box.input.hidden then

@@ -28,6 +28,7 @@ Type these in the game:
 | `gui second on` or `off` | a second window of panels |
 | `gui times on` or `off` | the time beside each line of chat |
 | `gui colors` | opens the colors of the game's text, and which messages are hidden |
+| `gui flair` | opens your own look: colors, pictures and words |
 | `gui show` | brings the windows back |
 | `gui map` | says how to see the map as a landscape |
 | `gui help` | lists these commands |
@@ -43,8 +44,11 @@ Choose **Always Allow** to see hearts, colors and words. If you deny it, everyth
 After **Deny**, or when the question closed by itself after 30 seconds, restart MudForge to be asked again. MudForge
 keeps an **Always Deny** until you uninstall the package.
 
-You can't change your own look here yet, because MudForge can't send the kind of request that the service needs for it.
-Use the Mudlet GUI or <https://play.stickmud.com>.
+Your own look is in the panel **Your flair**, the one with the heart. Try on what you like, then press **Wear this**.
+A card shows all of it, as in the Mudlet GUI. Nothing moves while your system is set to reduce motion.
+
+In a browser, MudForge sends these requests through its own server, also the pass that lets you change your look. The
+pass is for that one character's look only, and it ends after ten minutes.
 
 ## The graphical map
 
@@ -70,6 +74,9 @@ Build the package and run the tests, with Python 3 and Lua 5.1:
 `lua5.1 tools/preview.lua` writes `dist/preview.html`, which shows every window without MudForge.
 
 ## Releasing it
+
+Wait until all that the version needs is live. 1.7.0 needs version 0.3.0 of the supporter service and its proxy file, or
+**Wear this** fails.
 
 1. Change `VERSION`.
 2. Build with the folder that the file will be downloaded from:

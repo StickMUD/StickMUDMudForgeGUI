@@ -18,9 +18,9 @@ function card.takes(name)
   return key:find("^[a-z]+$") ~= nil and #key >= 2 and #key <= 11
 end
 
--- Whether a row in the list of players moves. The page decides that by the player's flair and system settings.
-function card.moves()
-  return false
+-- Whether a player's flair moves. The page holds it still for whoever has told the system so.
+function card.moves(flair)
+  return flair.movement == "on"
 end
 
 local function listed(key)
@@ -41,22 +41,27 @@ local function present(key)
     return row or told
   end
   return { gender = row.gender, staff = row.staff, away = row.away, pk = row.pk, level = told.level, race = told.race,
-    guild = told.guild, id = told.id, heart = told.heart, words = told.words, tag = told.tag, flair = told.flair }
+    guild = told.guild, id = told.id, heart = told.heart, line = told.line, words = told.words, tag = told.tag,
+    flair = told.flair }
+end
+
+function card.described(player)
+  local words = {}
+  if player.level then
+    words[1] = "Level " .. player.level
+  end
+  if player.race then
+    words[#words + 1] = player.race
+  end
+  words[#words + 1] = player.guild or "adventurer"
+  return table.concat(words, " ")
 end
 
 -- What the player is, or why there is nothing to tell.
 local function who(player)
   local key, name = card.key, card.name
   if player then
-    local words = {}
-    if player.level then
-      words[1] = "Level " .. player.level
-    end
-    if player.race then
-      words[#words + 1] = player.race
-    end
-    words[#words + 1] = player.guild or "adventurer"
-    return table.concat(words, " ")
+    return card.described(player)
   elseif not card.takes(name) then
     return "This is not the name of a player."
   elseif key == "guest" then
@@ -156,29 +161,43 @@ local function actions(player, own)
   return made
 end
 
+-- The look at the top of a card, or without a player only the name.
+function card.top(name, player)
+  player = player or {}
+  local flair = player.flair or {}
+  return { name = name, tag = player.tag, words = player.words, away = player.away or nil, pk = player.pk or nil,
+    staff = player.staff or nil, heart = player.heart or nil, line = player.line or nil,
+    portrait = parts.portraitPath(player.race, player.gender), finery = parts.finery(flair),
+    band = flair.card or "gold", color = flair.name and parts.nameToken(flair.name) or nil }
+end
+
 local function draw()
   if not card.key then
     return
   end
   local player, details = present(card.key), state.details[card.key]
   local own = card.key == lower(state.status.name or "")
-  local flair = player and player.flair or {}
-  local id = player and player.id
+  local id = card.board.shown and player and player.id or nil
   if id ~= card.id then
     card.id = id
     looks.show("card", { id }, 60)
   end
+  if not card.board.shown then
+    return
+  end
   card.oldCalls, card.calls = card.calls, {}
-  boards.send(card.board, { t = "card", card = {
-    name = card.name, who = who(player), tag = player and player.tag or nil, words = player and player.words or nil,
-    away = player and player.away or nil, pk = player and player.pk or nil, staff = player and player.staff or nil,
-    heart = player and player.heart or nil,
-    portrait = player and parts.portraitPath(player.race, player.gender) or nil,
-    frame = flair.frame and parts.framePath(flair.frame) or nil, scene = flair.scene and parts.scenePath(flair.scene) or nil,
-    band = flair.card or "gold", color = flair.name and parts.nameToken(flair.name) or nil,
-    facts = details and not details.missing and facts(details) or {}, actions = actions(player, own),
-    tell = player ~= nil and not own and card.takes(card.key) and not tellWords[card.key] or nil,
-  } })
+  local made = card.top(card.name, player)
+  made.who, made.actions = who(player), actions(player, own)
+  made.facts = details and not details.missing and facts(details) or {}
+  made.tell = player ~= nil and not own and card.takes(card.key) and not tellWords[card.key] or nil
+  boards.send(card.board, { t = "card", card = made })
+end
+
+-- The window has been hidden or is back.
+function card.follow(board)
+  if card.board == board then
+    draw()
+  end
 end
 
 function card.open(name)

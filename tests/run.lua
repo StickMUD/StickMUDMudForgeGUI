@@ -103,7 +103,43 @@ test("a card has the heart and the look of the service", function()
   c.advance(0)
   local card = c.last("panels", "card").card
   eq({ card.heart, card.words, card.band, card.color }, { true, "Ask me about ships", "fire", "gold" })
-  assert(card.frame:find("frames/stars.png", 1, true) and card.scene:find("scenes/earth.jpg", 1, true))
+  assert(card.finery.frame.still:find("frames/stars.png", 1, true) and card.finery.scene.still:find("scenes/earth.jpg", 1, true))
+  eq({ card.line, card.finery.moves, card.finery.edge, card.finery.crest, card.finery.sweep }, { true })
+  quiet(c)
+end)
+
+test("a card has all that is around it, and what moves only with movement on", function()
+  local full = { card = "fire", name = "gold", banner = "none", frame = "stars", scene = "water", edge = "riptide",
+    crest = "winter", sweep = "riptide" }
+  for _, movement in ipairs({ "on", "off" }) do
+    local c = served()
+    full.movement = movement
+    answer(c, { looks = { [bob] = { marks = { "heart" }, words = "", flair = full } } })
+    eq(row(c, "Bob").moves, movement == "on" or nil)
+    c.say("panels", "call", { id = row(c, "Bob").call })
+    c.advance(0)
+    local card = c.last("panels", "card").card
+    local worn, on = card.finery, movement == "on"
+    eq(card.line, nil)
+    assert(worn.edge.path:find("art/themes/riptide-", 1, true) and worn.crest:find("themes/winter-crest@2x.png", 1, true))
+    eq({ worn.edge.step, worn.moves or false, worn.sweep ~= nil, worn.frame.moving ~= nil, worn.scene.moving ~= nil },
+      { 20, on, on, on, on })
+    if on then
+      assert(worn.sweep.up and worn.frame.moving:find("movement/frame-stars@2x.gif", 1, true)
+        and worn.scene.moving:find("movement/scene-water@2x.gif", 1, true))
+    end
+    quiet(c)
+  end
+end)
+
+test("a card without flair, or with a theme that is not known, wears nothing", function()
+  local c = served()
+  answer(c, { looks = { [bob] = { marks = {}, words = "", flair = { edge = "none", crest = "comet", sweep = "comet",
+    scene = "none", frame = "none", movement = "on" } } } })
+  c.say("panels", "call", { id = row(c, "Bob").call })
+  c.advance(0)
+  local worn = c.last("panels", "card").card.finery
+  eq({ worn.edge, worn.crest, worn.sweep, worn.scene, worn.frame }, {})
   quiet(c)
 end)
 
@@ -165,6 +201,65 @@ test("a card in the first window stays when the second goes", function()
   eq(c.last("panels", "card").card.name, "Bob")
 end)
 
+test("nobody is asked about while the window is hidden", function()
+  local c = served()
+  answer(c, dressed)
+  c.say("panels", "call", { id = row(c, "Bob").call })
+  c.close("panels")
+  c.advance(2)
+  local before, drawn, shown = #c.http, c.last("panels", "view", "players"), c.last("panels", "card")
+  c.receive("Game.Players.List", { { name = "bob", id = bob, race = "elf", guild = "mage", level = 89 } })
+  c.advance(1000)
+  eq(#c.http, before, "requests")
+  assert(c.last("panels", "view", "players") == drawn, "a hidden window was drawn")
+  assert(c.last("panels", "card") == shown, "a card in a hidden window was drawn")
+  c.world.showWidget(c.widgets.panels.id, true)
+  c.advance(2)
+  eq(#c.http, before + 1, "requests once it is back")
+  answer(c, dressed)
+  eq({ row(c, "Bob").heart, row(c, "Bob").note }, { true, "Ask me about ships" })
+  eq(c.last("panels", "card").card.name, "Bob")
+  quiet(c)
+end)
+
+test("an open card pauses with its window, also when nothing else happens", function()
+  local c = served()
+  answer(c, dressed)
+  c.say("panels", "call", { id = row(c, "Bob").call })
+  c.say("panels", "tab", { id = "room" })
+  c.close("panels")
+  c.advance(2)
+  local before = #c.http
+  c.advance(1000)
+  eq(#c.http, before, "requests while it is hidden")
+  c.world.showWidget(c.widgets.panels.id, true)
+  c.advance(2)
+  eq(#c.http, before + 1, "requests once it is back")
+end)
+
+test("a hidden window doesn't keep the list of the other one asking", function()
+  local c = served({ saved = { settings = { second = true } } })
+  answer(c, dressed)
+  c.close("panels")
+  c.advance(130)
+  eq(#c.http, 2, "requests while the second window shows the list")
+  answer(c, dressed)
+  c.type("gui second off")
+  c.advance(1000)
+  eq(#c.http, 2, "requests")
+end)
+
+test("a window that opens with gui colors is drawn at once", function()
+  local c = served()
+  c.close("panels")
+  c.advance(2)
+  c.receive("Char.Display.Values", scene.display("values"))
+  c.receive("Char.Display.Catalog", scene.display("catalog"))
+  c.type("gui colors")
+  c.advance(0)
+  eq(c.last("panels", "view", "display").view.blocks[1].kind, "bar")
+end)
+
 test("a player who takes long to allow the service sees the looks at once", function()
   local c = served()
   c.advance(25)
@@ -224,6 +319,362 @@ test("why MudForge asks about the service is said once in a world", function()
   eq(count(served({ saved = c.saved }).echoed, "MudForge may ask"), 0, "tips in the next session")
 end)
 
+-- What GET /tiers sends. Lua has no null, so this is text.
+local tiers = [[{"tiers": [{"name": "Friend", "description": "A 5\" heart."}, {"name": "Patron", "description": "A frame."}],
+  "marks": {"heart": "Friend"}, "parts": {"card": {"gold": null, "fire": null}, "name": {"plain": null, "gold": "Friend"},
+  "frame": {"none": null, "stars": "Patron"}, "movement": {"off": null, "on": "Patron"}},
+  "defaults": {}, "links": [{"name": "Patreon", "url": "https://www.patreon.com/example"}], "lasting": null}]]
+local function own(changes)
+  return scene.copy({ tier = "Friend", choices = { card = "gold", name = "plain", frame = "none", movement = "off" },
+    words = "", shown = true, words_blocked = false }, changes)
+end
+local function flair(c)
+  return c.last("panels", "view", "flair").view.blocks
+end
+-- What the player reads: the sentence that a screen reader hears, too.
+local function status(c)
+  for _, block in ipairs(flair(c)) do
+    if block.kind == "status" then
+      return block.text
+    end
+  end
+end
+-- The button, choice or title with this key.
+local function part(c, key)
+  for _, block in ipairs(flair(c)) do
+    for _, one in ipairs(block.buttons or block.choices or block.picks or { block }) do
+      if one.key == key then
+        return one
+      end
+    end
+  end
+end
+local function press(c, key)
+  c.say("panels", "call", { id = assert(part(c, key), "nothing has the key " .. key).call })
+end
+local function pick(c, name, value)
+  if not part(c, "fold " .. name).open then
+    press(c, "fold " .. name)
+  end
+  press(c, name .. " " .. value)
+end
+local function pass(c)
+  c.receive("Char.Look.Pass", { token = "pass" .. #c.http, expires_in = 900 })
+  c.advance(0)
+end
+local function asked(c)
+  local last = c.http[#c.http]
+  return { last.url:sub(#address + 1), last.headers and last.headers.Authorization, last.body and "post" or "get" }
+end
+local function body(c)
+  return require("json").decode(c.http[#c.http].body)
+end
+-- "Your flair" with this look.
+local function trying(changes)
+  local c = served()
+  answer(c, dressed)
+  c.say("panels", "tab", { id = "flair" })
+  answer(c, tiers)
+  pass(c)
+  answer(c, own(changes))
+  return c
+end
+
+test("Your flair gets the tiers and the look, and shows what is free to all", function()
+  local c = served()
+  answer(c, dressed)
+  c.say("panels", "tab", { id = "flair" })
+  eq({ status(c), count(c.gmcpSent, "Char.Look.Edit") }, { "Getting your flair.", 1 })
+  eq(asked(c)[1], "/tiers")
+  answer(c, tiers)
+  pass(c)
+  eq(asked(c), { "/look", "Bearer pass2", "get" })
+  answer(c, own({ words = "Hello" }))
+  eq(status(c), "You're wearing this.")
+  press(c, "fold card")
+  eq({ part(c, "card gold").chosen, part(c, "card fire").chosen, part(c, "card water") }, { true, false })
+  eq({ part(c, "words").value, part(c, "wear").off, part(c, "fold banner") }, { "Hello", true })
+  quiet(c)
+end)
+
+test("what is tried on is worn with one request, and shows in the preview before", function()
+  local c = trying()
+  pick(c, "card", "fire")
+  pick(c, "name", "gold")
+  c.say("panels", "input", { panel = "flair", text = " Gone \"fishing\" null " })
+  local top = flair(c)[2].card
+  eq({ top.band, top.color, top.words, top.heart }, { "fire", "gold", 'Gone "fishing" null', true })
+  eq({ #c.http, status(c), part(c, "wear").off }, { 3, "Others see this once you wear it.", false })
+  press(c, "wear")
+  eq({ status(c), part(c, "wear").off }, { "Saving.", true })
+  eq(asked(c), { "/look", "Bearer pass2", "post" })
+  eq({ body(c).words, body(c).choices.card, body(c).choices.name, body(c).choices.frame, body(c).shown },
+    { 'Gone "fishing" null', "fire", "gold" })
+  local now = own({ words = 'Gone "fishing" null' })
+  now.choices.card, now.choices.name = "fire", "gold"
+  answer(c, now)
+  assert(status(c):find("^Saved%."), status(c))
+  -- The field keeps what the player typed, with its spaces.
+  eq({ part(c, "words").value, part(c, "reset").off, part(c, "wear").off }, { ' Gone "fishing" null ', true, true })
+  c.advance(140)
+  eq(status(c), "You're wearing this.")
+  quiet(c)
+end)
+
+test("the words in the field stay the player's until the text comes from somewhere else", function()
+  local c = trying({ words = "Hello" })
+  local set = part(c, "words").set
+  c.say("panels", "input", { panel = "flair", text = "Hello y" })
+  press(c, "fold card")
+  eq({ part(c, "words").set, part(c, "words").value }, { set, "Hello y" })
+  press(c, "wear")
+  -- Typed on while it saves.
+  c.say("panels", "input", { panel = "flair", text = "Hello you" })
+  answer(c, own({ words = "Hello y" }))
+  eq({ part(c, "words").set, part(c, "words").value }, { set, "Hello you" })
+  press(c, "reset")
+  eq({ part(c, "words").set, part(c, "words").value }, { set + 1, "Hello y" })
+end)
+
+test("a part of a higher tier can be tried on, but only the rest is sent", function()
+  local c = trying()
+  pick(c, "frame", "stars")
+  eq({ part(c, "frame stars").note, part(c, "wear").off, status(c) }, { "Patron", true, "With Patron you get the frame." })
+  assert(flair(c)[2].card.finery.frame.still:find("frames/stars.png", 1, true))
+  press(c, "wear")
+  eq(#c.http, 3, "requests")
+  pick(c, "card", "fire")
+  eq({ part(c, "wear").off, status(c) }, { false, "With Patron you get the frame. You can wear the rest now." })
+  press(c, "wear")
+  eq({ body(c).choices.card, body(c).choices.frame }, { "fire" })
+  answer(c, { refused = "Fire is not for you." })
+  eq({ status(c), part(c, "card fire").chosen, part(c, "wear").off }, { "Fire is not for you.", true, false })
+  press(c, "reset")
+  eq({ status(c), part(c, "card gold").chosen, part(c, "frame none").chosen }, { "You're wearing this.", true, true })
+end)
+
+test("the preview follows the player's level, and nothing is drawn for the rest of the status", function()
+  local c = trying()
+  local function drawn()
+    local views = 0
+    for _, message in ipairs(c.widgets.panels.messages) do
+      views = views + (message.panel == "flair" and message.t == "view" and 1 or 0)
+    end
+    return views
+  end
+  local status = scene.copy(fixtures["Char.Status"], { name = "Rowena", fullname = "Rowena", race = "human",
+    gender = "female", level = 60, class = "druid" })
+  c.receive("Char.Status", status)
+  c.advance(0)
+  local before = drawn()
+  c.receive("Char.Status", scene.copy(status, { xp = 1 }))
+  c.advance(0)
+  eq(drawn(), before)
+  c.receive("Game.Players.List", {})
+  c.receive("Char.Status", scene.copy(status, { level = 61 }))
+  c.advance(0)
+  eq({ drawn(), flair(c)[2].card.who }, { before + 1, "Level 61 human druid" })
+end)
+
+test("the service judges the words, and those it refuses stay in the field", function()
+  local c = trying({ words = "Hello" })
+  c.say("panels", "input", { panel = "flair", text = ("é"):rep(33) })
+  press(c, "wear")
+  eq(body(c).words, ("é"):rep(33))
+  answer(c, { refused = "Words can be 32 characters long at most. Yours are 33." })
+  eq({ status(c), part(c, "wear").off }, { "Words can be 32 characters long at most. Yours are 33.", false })
+  -- Another save gives the look back, with the old words.
+  press(c, "shown Off")
+  answer(c, own({ words = "Hello", shown = false }))
+  eq({ part(c, "words").value, part(c, "reset").off }, { ("é"):rep(33), false })
+end)
+
+test("words that the service changes a little are shown as they are kept", function()
+  local c = trying()
+  local set = part(c, "words").set
+  c.say("panels", "input", { panel = "flair", text = "Hello\194\160" })
+  press(c, "wear")
+  answer(c, own({ words = "Hello" }))
+  eq({ part(c, "words").value, part(c, "words").set }, { "Hello", set + 1 })
+end)
+
+test("after a save without an answer the look is read again once the player goes on", function()
+  for i, now in ipairs({ "fire", "gold" }) do
+    local c = trying({ words = "Hello" })
+    pick(c, "card", "fire")
+    press(c, "wear")
+    c.http[#c.http].answer(502, "<html>")
+    c.advance(2)
+    pass(c)
+    c.http[#c.http].answer(502, "<html>")
+    c.advance(0)
+    assert(status(c):find("^There was no answer"), status(c))
+    local before = #c.http
+    press(c, "card gold")
+    eq(status(c), "Your last change may be saved or not.")
+    -- The game is asked for a pass every two seconds at most.
+    c.advance(2)
+    pass(c)
+    eq({ #c.http, asked(c)[3] }, { before + 1, "get" })
+    local look = own({ words = "Hello" })
+    look.choices.card = now
+    answer(c, look)
+    eq({ status(c), part(c, "fold card").text }, { "You're wearing this.", i == 1 and "Card color: Fire" or "Card color: Gold" })
+    quiet(c)
+  end
+end)
+
+test("a null in the player's own words is only a word", function()
+  local c = trying()
+  c.say("panels", "input", { panel = "flair", text = "Hi" })
+  press(c, "wear")
+  answer(c, [[{"tier": null, "choices": {"card": "fire"}, "shown": false, "words_blocked": false,
+    "words": "5\" null, \\ null"}]])
+  eq({ part(c, "words").value, part(c, "fold card").text }, { [[5" null, \ null]], "Card color: Fire" })
+end)
+
+test("with the switch off, only what is free is seen at once", function()
+  local c = trying({ shown = false })
+  pick(c, "card", "fire")
+  eq(status(c), "Others see this once you wear it.")
+  pick(c, "name", "gold")
+  eq(status(c), "Others see this once you turn on “Show that I support StickMUD”.")
+end)
+
+test("what the service said goes when the player types on or picks something", function()
+  local c = trying()
+  for i, touch in ipairs({ function() c.say("panels", "input", { panel = "flair", text = "Hi there" }) end,
+    function() pick(c, "card", "fire") end }) do
+    c.say("panels", "input", { panel = "flair", text = "Hi " .. i })
+    press(c, "wear")
+    answer(c, { refused = "Not now." })
+    eq(status(c), "Not now.")
+    touch()
+    eq(status(c), "Others see this once you wear it.")
+  end
+end)
+
+test("another character in the same window gets nothing of the first one's", function()
+  local c = trying({ words = "Hello" })
+  c.say("panels", "input", { panel = "flair", text = "Mine" })
+  pick(c, "card", "fire")
+  c.disconnect()
+  c.connect()
+  c.receive("Char.Name", { name = "Bob", fullname = "Bob" })
+  c.receive("Char.Status", scene.copy(fixtures["Char.Status"], { name = "Bob", fullname = "Bob" }))
+  c.receive("Char.Vitals", fixtures["Char.Vitals"])
+  c.receive("Char.Look.Info", { id = bob, url = address })
+  c.advance(3)
+  pass(c)
+  for _ = 1, 3 do
+    local url = c.http[#c.http].url
+    answer(c, url:find("/tiers$") and tiers or url:find("/look$") and own({ words = "Bob's" }) or dressed)
+    c.advance(3)
+  end
+  eq({ part(c, "words").value, part(c, "card gold").chosen, status(c) }, { "Bob's", true, "You're wearing this." })
+end)
+
+test("the support switch is sent at once, and somebody without support reads how to link it", function()
+  local c = trying({ shown = false })
+  eq(flair(c)[2].card.heart, nil)
+  press(c, "shown On")
+  eq({ body(c).shown, body(c).words, body(c).choices }, { true })
+  answer(c, own())
+  eq({ part(c, "shown On").chosen, flair(c)[2].card.heart }, { true, true })
+  c = trying({ tier = "none" })
+  eq(part(c, "shown On"), nil)
+  assert(show(flair(c)):find("link discord", 1, true) and show(flair(c)):find("https://www.patreon.com/example", 1, true))
+end)
+
+test("blocked words can only be removed", function()
+  local c = trying({ words = "Rude", words_blocked = true })
+  eq(part(c, "words"), nil)
+  for _, block in ipairs(flair(c)) do
+    if block.kind == "button" then
+      c.say("panels", "call", { id = block.call })
+    end
+  end
+  eq(body(c), { words = "" })
+end)
+
+test("an old pass is replaced, and an error of the service saves nothing", function()
+  local c = trying()
+  pick(c, "card", "fire")
+  press(c, "wear")
+  c.http[#c.http].answer(401, '{"error": "ask the game for a new token"}')
+  c.advance(2)
+  eq(count(c.gmcpSent, "Char.Look.Edit"), 2, "passes asked for")
+  pass(c)
+  eq(asked(c), { "/look", "Bearer pass4", "post" })
+  c.http[#c.http].answer(500, '{"error": "internal error"}')
+  c.advance(0)
+  eq({ status(c), part(c, "card fire").chosen, part(c, "wear").off },
+    { "Nothing was saved. Try again in a moment.", true, false })
+  press(c, "wear")
+  c.advance(2)
+  pass(c)
+  c.http[#c.http].answer(502, "<html>")
+  c.advance(2)
+  pass(c)
+  c.http[#c.http].answer(401, '{"error": "ask the game for a new token"}')
+  c.advance(0)
+  assert(status(c):find("^There was no answer"), status(c))
+  quiet(c)
+end)
+
+test("a player who takes long to allow the service still gets the panel", function()
+  local c = served()
+  c.http[1].answer(0, nil, "Timeout")
+  c.advance(0)
+  c.say("panels", "tab", { id = "flair" })
+  local first = c.http[#c.http]
+  pass(c)
+  c.advance(25)
+  answer(c, own())
+  assert(status(c):find("can't be loaded", 1, true), status(c))
+  first.answer(200, tiers)
+  c.advance(1)
+  eq(asked(c)[1], "/tiers")
+  answer(c, tiers)
+  eq(status(c), "You're wearing this.")
+end)
+
+test("leaving Your flair asks for nothing more, and opening it again reads the look when that is old", function()
+  local c = trying()
+  pick(c, "card", "fire")
+  c.say("panels", "tab", { id = "room" })
+  c.advance(300)
+  eq({ #c.http, count(c.gmcpSent, "Char.Look.Edit") }, { 3, 1 })
+  c.type("gui flair")
+  c.advance(0)
+  eq({ #c.http, asked(c)[1] }, { 4, "/look" })
+  answer(c, own())
+  eq({ part(c, "card fire").chosen, status(c) }, { true, "Others see this once you wear it." })
+end)
+
+test("the tiers are asked for only while Your flair needs them", function()
+  local c = served()
+  answer(c, dressed)
+  c.say("panels", "tab", { id = "flair" })
+  c.http[#c.http].answer(502)
+  c.say("panels", "tab", { id = "room" })
+  local before = #c.http
+  c.advance(300)
+  for i = before + 1, #c.http do
+    assert(not c.http[i].url:find("/tiers$"), "the tiers are asked for")
+  end
+end)
+
+test("Your flair in a game without the service, and after the player has gone", function()
+  local c = scene.signIn()
+  c.say("panels", "tab", { id = "flair" })
+  assert(flair(c)[1].text:find("Type flair", 1, true), flair(c)[1].text)
+  c = trying({ words = "Hello" })
+  c.disconnect()
+  eq(flair(c)[1].kind, "words")
+  quiet(c)
+end)
+
 test("a game without the service sends the looks itself", function()
   local c = scene.busy()
   c.say("panels", "tab", { id = "players" })
@@ -248,7 +699,7 @@ test("every panel draws in a busy session, and with nothing", function()
   end }) do
     local c = make()
     local tabs = c.last("panels", "tabs").tabs
-    eq(#tabs, 10, "panels")
+    eq(#tabs, 11, "panels")
     for _, tab in ipairs(tabs) do
       c.say("panels", "tab", { id = tab.id })
       local view = c.last("panels", "view", tab.id)
@@ -334,7 +785,7 @@ test("a player's card shows their flair, and tells", function()
   eq(card.name, "Bob")
   eq(card.who, "Level 88 elf mage")
   eq(card.band, "fire")
-  assert(card.frame:find("frames/stars.png", 1, true) and card.scene:find("scenes/earth.jpg", 1, true))
+  assert(card.finery.frame.still:find("frames/stars.png", 1, true) and card.finery.scene.still:find("scenes/earth.jpg", 1, true))
   c.say("panels", "tell", { text = " hello\nthere " })
   eq(c.sent[#c.sent], "\\tell bob hello there")
   c.receive("Game.Players.Info", { name = "bob", level = 88, race = "elf", guild = "mage", gender = "male", kingdom = "Tristeza",
@@ -697,7 +1148,7 @@ test("the settings stay, and wrong ones get the help", function()
   eq(again.widgets.panels2, nil)
   local before = #again.echoed
   again.type("gui text 99")
-  eq(#again.echoed, before + 7)
+  eq(#again.echoed, before + 8)
   eq(again.last("panels", "look").size, 18)
   quiet(c)
   quiet(again)
