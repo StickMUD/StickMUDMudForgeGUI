@@ -489,11 +489,13 @@
     // What is worn stays while it is the same, or what moves would begin anew.
     const { actions: _, facts: __, tell: ___, ...worn } = card, known = mode + JSON.stringify(worn), sweep = card.finery && card.finery.sweep;
     let stage = over.querySelector(".stage");
-    if (fresh || !stage || stage.known !== known) {
+    if (fresh || stage.known !== known) {
+      const old = stage;
       stage = dressed(card, el("div", { class: "rest" }));
       stage.known = known;
-      over.replaceChildren(!fresh && over.querySelector(".close")
-        || el("button", { class: "close", "aria-label": "Close", title: "Close", click: closeCard }, icon("close")), stage);
+      // The button to close is not moved, or it would lose the focus.
+      if (fresh) over.replaceChildren(el("button", { class: "close", "aria-label": "Close", title: "Close", click: closeCard }, icon("close")), stage);
+      else old.replaceWith(stage);
     }
     stage.querySelector(".rest").replaceChildren(...made);
     over.hidden = false;

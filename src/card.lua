@@ -41,7 +41,8 @@ local function present(key)
     return row or told
   end
   return { gender = row.gender, staff = row.staff, away = row.away, pk = row.pk, level = told.level, race = told.race,
-    guild = told.guild, id = told.id, heart = told.heart, line = told.line, words = told.words, tag = told.tag, flair = told.flair }
+    guild = told.guild, id = told.id, heart = told.heart, line = told.line, words = told.words, tag = told.tag,
+    flair = told.flair }
 end
 
 function card.described(player)
