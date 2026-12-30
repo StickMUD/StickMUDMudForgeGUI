@@ -275,6 +275,9 @@ function boards.start()
     elseif key == "second" and settings.get("second") then
       openSecond()
     elseif key == "second" and boards.all.panels2 then
+      if StickMUD.card.board == boards.all.panels2 then
+        StickMUD.card.close()
+      end
       destroyWidget(boards.all.panels2.id)
       boards.all.panels2 = nil
       left(settings.get("other"))

@@ -58,7 +58,12 @@ function getHTTP(address, headers)
   http.get(url, next(headers) and headers or nil, function(status, body, problem)
     -- A refusal comes before http.get returns, and Mudlet's events never do.
     tempTimer(0, function()
+      local looks = StickMUD.looks
       if body and status == 200 then
+        -- MudForge waits longer for the player's yes than looks for an answer. So it asks again, without its usual wait.
+        if not looks.current or looks.current.address ~= address then
+          looks.again = 0
+        end
         raiseEvent(done, address, body)
       else
         raiseEvent(failed, problem or "status " .. tostring(status), address)
