@@ -182,6 +182,9 @@ local function draw()
     card.id = id
     looks.show("card", { id }, 60)
   end
+  if not card.board.shown then
+    return
+  end
   card.oldCalls, card.calls = card.calls, {}
   local made = card.top(card.name, player)
   made.who, made.actions = who(player), actions(player, own)

@@ -76,6 +76,9 @@ Build the package and run the tests, with Python 3 and Lua 5.1:
 
 ## Releasing it
 
+Wait until all that the version needs is live. 1.7.0 needs version 0.3.0 of the supporter service and its proxy file, or
+**Wear this** fails.
+
 1. Change `VERSION`.
 2. Build with the folder that the file will be downloaded from:
    `python3 tools/build.py https://github.com/StickMUD/StickMUDMudForgeGUI/releases/download/<version>`
