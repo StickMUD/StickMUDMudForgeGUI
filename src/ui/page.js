@@ -201,7 +201,12 @@
     field: (one) => {
       const old = body.querySelector(".field");
       if (old && waiting) old.dataset.set = one.set;
-      if (old && old.dataset.set === String(one.set)) return old;
+      if (old && old.dataset.set === String(one.set)) {
+        // Nobody types here, so this was typed in the other window.
+        const input = old.querySelector("input");
+        if (!waiting && !(document.hasFocus() && document.activeElement === input)) input.value = one.value || "";
+        return old;
+      }
       const panel = front;
       const input = el("input", { placeholder: one.hint, "data-k": one.key, spellcheck: "true", "aria-label": `${one.title}. ${one.hint}` });
       input.value = one.value || "";
@@ -454,8 +459,20 @@
     const sheet = el("div", { class: "sheet" }, el("div", { class: "paper" + (card.line ? " lined" : "") }, cardTop(card), ...rest),
       finery.crest && picture(finery.crest, "crest"));
     if (finery.edge) addEdge(sheet, finery.edge, moves);
-    return el("div", { class: "stage" + (finery.edge ? " edged" : "") + (finery.crest ? " crested" : "") }, sheet);
+    const stage = el("div", { class: "stage" + (finery.edge ? " edged" : "") + (finery.crest ? " crested" : "") }, sheet);
+    stage.card = card;
+    return stage;
   }
+  // The system can be told to reduce motion while a card is open.
+  calm.addEventListener("change", () => {
+    const held = document.activeElement;
+    for (const old of document.querySelectorAll(".stage")) {
+      const rest = old.querySelector(".rest"), stage = dressed(old.card, rest);
+      Object.assign(stage, { known: old.known, sweeps: old.sweeps });
+      old.replaceWith(stage);
+    }
+    if (held && held.isConnected && held !== document.activeElement) held.focus();
+  });
   function closeCard() {
     say("closeCard");
   }
