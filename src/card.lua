@@ -18,9 +18,9 @@ function card.takes(name)
   return key:find("^[a-z]+$") ~= nil and #key >= 2 and #key <= 11
 end
 
--- Whether a row in the list of players moves. The page decides that by the player's flair and system settings.
-function card.moves()
-  return false
+-- Whether a player's flair moves. The page holds it still for whoever has told the system so.
+function card.moves(flair)
+  return flair.movement == "on"
 end
 
 local function listed(key)
@@ -41,7 +41,7 @@ local function present(key)
     return row or told
   end
   return { gender = row.gender, staff = row.staff, away = row.away, pk = row.pk, level = told.level, race = told.race,
-    guild = told.guild, id = told.id, heart = told.heart, words = told.words, tag = told.tag, flair = told.flair }
+    guild = told.guild, id = told.id, heart = told.heart, line = told.line, words = told.words, tag = told.tag, flair = told.flair }
 end
 
 function card.described(player)
@@ -165,9 +165,8 @@ function card.top(name, player)
   player = player or {}
   local flair = player.flair or {}
   return { name = name, tag = player.tag, words = player.words, away = player.away or nil, pk = player.pk or nil,
-    staff = player.staff or nil, heart = player.heart or nil, portrait = parts.portraitPath(player.race, player.gender),
-    frame = flair.frame and parts.framePath(flair.frame) or nil,
-    scene = flair.scene and parts.scenePath(flair.scene) or nil,
+    staff = player.staff or nil, heart = player.heart or nil, line = player.line or nil,
+    portrait = parts.portraitPath(player.race, player.gender), finery = parts.finery(flair),
     band = flair.card or "gold", color = flair.name and parts.nameToken(flair.name) or nil }
 end
 

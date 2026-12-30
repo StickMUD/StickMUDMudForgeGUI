@@ -103,7 +103,43 @@ test("a card has the heart and the look of the service", function()
   c.advance(0)
   local card = c.last("panels", "card").card
   eq({ card.heart, card.words, card.band, card.color }, { true, "Ask me about ships", "fire", "gold" })
-  assert(card.frame:find("frames/stars.png", 1, true) and card.scene:find("scenes/earth.jpg", 1, true))
+  assert(card.finery.frame.still:find("frames/stars.png", 1, true) and card.finery.scene.still:find("scenes/earth.jpg", 1, true))
+  eq({ card.line, card.finery.moves, card.finery.edge, card.finery.crest, card.finery.sweep }, { true })
+  quiet(c)
+end)
+
+test("a card has all that is around it, and what moves only with movement on", function()
+  local full = { card = "fire", name = "gold", banner = "none", frame = "stars", scene = "water", edge = "riptide",
+    crest = "winter", sweep = "riptide" }
+  for _, movement in ipairs({ "on", "off" }) do
+    local c = served()
+    full.movement = movement
+    answer(c, { looks = { [bob] = { marks = { "heart" }, words = "", flair = full } } })
+    eq(row(c, "Bob").moves, movement == "on" or nil)
+    c.say("panels", "call", { id = row(c, "Bob").call })
+    c.advance(0)
+    local card = c.last("panels", "card").card
+    local worn, on = card.finery, movement == "on"
+    eq(card.line, nil)
+    assert(worn.edge.path:find("art/themes/riptide-", 1, true) and worn.crest:find("themes/winter-crest@2x.png", 1, true))
+    eq({ worn.edge.step, worn.moves or false, worn.sweep ~= nil, worn.frame.moving ~= nil, worn.scene.moving ~= nil },
+      { 20, on, on, on, on })
+    if on then
+      assert(worn.sweep.up and worn.frame.moving:find("movement/frame-stars@2x.gif", 1, true)
+        and worn.scene.moving:find("movement/scene-water@2x.gif", 1, true))
+    end
+    quiet(c)
+  end
+end)
+
+test("a card without flair, or with a theme that is not known, wears nothing", function()
+  local c = served()
+  answer(c, { looks = { [bob] = { marks = {}, words = "", flair = { edge = "none", crest = "comet", sweep = "comet",
+    scene = "none", frame = "none", movement = "on" } } } })
+  c.say("panels", "call", { id = row(c, "Bob").call })
+  c.advance(0)
+  local worn = c.last("panels", "card").card.finery
+  eq({ worn.edge, worn.crest, worn.sweep, worn.scene, worn.frame }, {})
   quiet(c)
 end)
 
@@ -404,7 +440,7 @@ test("a part of a higher tier can be tried on, but only the rest is sent", funct
   local c = trying()
   pick(c, "frame", "stars")
   eq({ part(c, "frame stars").note, part(c, "wear").off, status(c) }, { "Patron", true, "With Patron you get the frame." })
-  assert(flair(c)[2].card.frame:find("frames/stars.png", 1, true))
+  assert(flair(c)[2].card.finery.frame.still:find("frames/stars.png", 1, true))
   press(c, "wear")
   eq(#c.http, 3, "requests")
   pick(c, "card", "fire")
@@ -749,7 +785,7 @@ test("a player's card shows their flair, and tells", function()
   eq(card.name, "Bob")
   eq(card.who, "Level 88 elf mage")
   eq(card.band, "fire")
-  assert(card.frame:find("frames/stars.png", 1, true) and card.scene:find("scenes/earth.jpg", 1, true))
+  assert(card.finery.frame.still:find("frames/stars.png", 1, true) and card.finery.scene.still:find("scenes/earth.jpg", 1, true))
   c.say("panels", "tell", { text = " hello\nthere " })
   eq(c.sent[#c.sent], "\\tell bob hello there")
   c.receive("Game.Players.Info", { name = "bob", level = 88, race = "elf", guild = "mage", gender = "male", kingdom = "Tristeza",

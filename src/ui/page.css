@@ -135,12 +135,43 @@ button.person:hover { background: var(--raised); }
 #over, #ask { position: absolute; z-index: 5; inset: 0; overflow: auto; background: var(--field); }
 #ask { z-index: 6; display: grid; place-content: center; gap: 12px; padding: 16px; }
 #ask p { margin: 0; } .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-.top { position: relative; display: flex; align-items: flex-end; gap: 12px; min-height: 130px; padding: 12px; overflow: hidden; border-bottom: 5px solid var(--band); background: var(--raised); }
-.scene { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.top .words { position: relative; } .top.pictured .words { padding: 6px 9px; background: var(--field); }
-.portrait { position: relative; flex: none; width: 96px; height: 96px; }
-.portrait .face { width: 100%; height: 100%; }
-.portrait .frame { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); max-width: none; }
+.stage { overflow: hidden; } #over .stage { min-height: 100%; }
+.sheet { position: relative; }
+.paper { background: var(--field); } .paper.lined { border: 7px solid var(--or-fill); }
+.edged, .crested { background: var(--sunk); padding: 0 12px 12px; } .crested { padding-top: 125px; }
+.edged { padding-top: 65px; padding-bottom: 42px; } .edged.crested { padding-top: 125px; }
+.edged { padding-left: clamp(16px, calc((100% - 270px) / 2), 50px); padding-right: clamp(16px, calc((100% - 270px) / 2), 50px); }
+.edged .sheet, .crested .sheet { max-width: 520px; margin: 0 auto; }
+.top { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.top h2, .top > .dim { padding: 0 18px; } .top h2 { margin-top: 10px; font-size: 2.5em; line-height: 1.05; overflow-wrap: anywhere; } .top h2 .tag { font-size: .36em; vertical-align: .6em; } .top h2 .heart { font-size: .6em; vertical-align: 0; }
+.framed h2 { margin-top: 16px; }
+.band { position: relative; overflow: hidden; height: 52px; background: var(--band); } .pictured .band { height: 137px; border-bottom: 5px solid var(--band); }
+.scene, .stirs { position: absolute; max-width: none; }
+.head { position: relative; display: flex; gap: 10px; margin-top: -24px; padding: 0 18px 0 24px; } .pictured .head { margin-top: -63px; } .framed .head { gap: 24px; }
+.portrait { position: relative; flex: none; width: 104px; height: 116px; }
+.portrait .face { display: grid; width: 100%; height: 100%; } .pictured .portrait .face { box-shadow: 0 0 0 4px var(--field); }
+.portrait .frame { position: absolute; left: -16px; top: -16px; width: 136px; height: 148px; max-width: none; }
+.beside { flex: 1; min-width: 0; padding-top: 33px; } .pictured .beside { padding-top: 72px; } .pictured .signs { position: absolute; top: 29px; }
+.signs { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 6px; } .signs span { padding: 1px 7px; border: 1px solid var(--line); background: var(--field); font-size: .93em; }
+.slip { position: relative; display: inline-block; max-width: 100%; margin-left: 6px; padding: 4px 10px; background: var(--paper); color: var(--paper-ink); box-shadow: 0 0 0 1px var(--line); font-style: italic; overflow-wrap: anywhere; }
+.slip::before { content: ""; position: absolute; left: -7px; top: 8px; border: solid transparent; border-width: 6px 7px 6px 0; border-right-color: var(--paper); }
+.crest { position: absolute; left: 50%; top: -125px; width: 320px; height: 150px; max-width: none; transform: translateX(-50%); pointer-events: none; }
+.edge { position: absolute; left: -50px; top: -65px; width: calc(100% + 100px); height: calc(100% + 107px); pointer-events: none; }
+.edge i { position: absolute; background-repeat: no-repeat; }
+.edge .edge-top, .edge .edge-bottom { left: 50px; right: 50px; margin: 0 auto; width: calc(100% - 100px); width: round(down, calc(100% - 100px), var(--step)); background-repeat: repeat-x; }
+.edge .edge-top { top: 0; height: 65px; background-size: 120px 65px; } .edge .edge-bottom { bottom: 0; height: 42px; background-size: 120px 42px; }
+.edge .edge-left, .edge .edge-right { top: 65px; bottom: 42px; margin: auto 0; width: 50px; height: calc(100% - 107px); height: round(down, calc(100% - 107px), var(--step)); background-size: 50px 120px; background-repeat: repeat-y; }
+.edge .edge-left { left: 0; } .edge .edge-right { right: 0; }
+.edge [class^=corner] { width: 90px; height: 105px; background-size: 100% 100%; } .edge [class^=corner-bottom] { height: 82px; bottom: 0; }
+.edge [class^=corner-top] { top: 0; } .edge [class$=-left] { left: 0; } .edge [class$=-right] { right: 0; }
+.sweep { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.sweep i { position: absolute; inset: 0; background-size: 400% 100%; animation: across linear both; } .sweep.up i { background-size: 100% 400%; animation-name: up; }
+.sweep img { position: absolute; left: 50%; top: 50%; width: 368px; height: 590px; max-width: none; transform: translate(-50%, -50%); }
+@keyframes across { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes up { from { background-position: 0 0; } to { background-position: 0 100%; } }
+.gleam { background-image: linear-gradient(90deg, transparent, var(--light), transparent), var(--base); background-repeat: no-repeat; background-size: 1.6em 100%, 100% 100%; background-position: -1.6em 0, 0 0; animation: gleam linear infinite; }
+@keyframes gleam { 45%, to { background-position: calc(100% + 1.6em) 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .gleam { animation: none; } }
 .close { position: absolute; z-index: 1; top: 6px; right: 6px; padding: 5px; background: var(--field); border: 1px solid var(--line); }
 #over .buttons, #over form { padding: 10px 12px; } #over form { display: flex; gap: 6px; }
 

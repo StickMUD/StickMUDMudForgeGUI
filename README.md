@@ -45,8 +45,7 @@ After **Deny**, or when the question closed by itself after 30 seconds, restart 
 keeps an **Always Deny** until you uninstall the package.
 
 Your own look is in the panel **Your flair**, the one with the heart. Try on what you like, then press **Wear this**.
-MudForge doesn't show movement, edges, crests and sweeps, but you can choose them there. Players with the Mudlet GUI or
-at <https://play.stickmud.com> see them.
+A card shows all of it, as in the Mudlet GUI. Nothing moves while your system is set to reduce motion.
 
 In a browser, MudForge sends these requests through its own server, also the pass that lets you change your look. The
 pass is for that one character's look only, and it ends after ten minutes.

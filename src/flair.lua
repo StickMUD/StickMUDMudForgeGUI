@@ -11,7 +11,6 @@ local howToLink = "Do you support StickMUD already? Type “link discord” in t
   .. "tier can take some hours to show."
 -- What a save ends with that may have gone well or not.
 local unsureSays = looks.sentences[3]
-local elsewhere = "MudForge doesn't show this. Players with the Mudlet GUI or at play.stickmud.com see it."
 
 -- set counts how often the field got a text that the player did not type.
 local panel = { id = "flair", title = "Your flair", icon = "heart",
@@ -19,18 +18,18 @@ local panel = { id = "flair", title = "Your flair", icon = "heart",
 
 -- The parts in the order of their tiers. "called" is a part's name in a sentence.
 local sections = {
-  { part = "card", title = "Card color", called = "the card color", note = "The band below your portrait." },
+  { part = "card", title = "Card color", called = "the card color", note = "The band behind your portrait." },
   { part = "name", title = "Name color", called = "the name color" },
   { part = "banner", title = "Banner in the list", called = "the banner", picture = parts.bannerPath },
   { part = "frame", title = "Portrait frame", called = "the frame", picture = parts.framePath },
   { part = "scene", title = "Scene on your card", called = "the scene", picture = parts.scenePath },
   { part = "movement", title = "Movement", called = "movement", words = { off = "Still", on = "Moving" },
-    note = elsewhere },
+    note = "A light goes over your name, and your frame, scene and edge move." },
   { part = "edge", title = "Edge around your card", called = "the edge",
-    note = "It moves with Movement on. " .. elsewhere },
-  { part = "crest", title = "Crest on your card", called = "the crest", picture = parts.crestPath, note = elsewhere },
+    note = "It moves with Movement on." },
+  { part = "crest", title = "Crest on your card", called = "the crest", picture = parts.crestPath },
   { part = "sweep", title = "Sweep across your card", called = "the sweep",
-    note = "It plays when your card opens, with Movement on. " .. elsewhere },
+    note = "It plays when your card opens, with Movement on." },
 }
 local titles = { winter = "Deep Winter", bones = "Old Bones" }
 
