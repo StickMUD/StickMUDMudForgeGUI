@@ -34,6 +34,18 @@ Type these in the game:
 
 `gui on` and `gui off` belong to the game: they say whether it offers a GUI at all.
 
+## Hearts, colors and words
+
+What players have chosen for their names and cards comes from StickMUD's supporter service, not from the game. The first
+time you open the list of players or a card, MudForge may ask whether `stickmud` can reach `supporters.stickmud.com`.
+Choose **Always Allow** to see hearts, colors and words. If you deny it, everything else still works.
+
+After **Deny**, or when the question closed by itself after 30 seconds, restart MudForge to be asked again. MudForge
+keeps an **Always Deny** until you uninstall the package.
+
+You can't change your own look here yet, because MudForge can't send the kind of request that the service needs for it.
+Use the Mudlet GUI or <https://play.stickmud.com>.
+
 ## The graphical map
 
 MudForge can draw its map as a landscape that you walk through. It is off until you switch it on, once in each world:

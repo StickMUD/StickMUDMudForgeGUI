@@ -194,6 +194,17 @@ local function changed(def)
   end
 end
 
+-- After a window has left this panel. It goes on while another window shows it.
+local function left(id)
+  local def = panels.defs[id]
+  if not boardsWith(id)[1] then
+    timers.stop("panel." .. id)
+    if def and def.away then
+      def:away()
+    end
+  end
+end
+
 local function pick(board, id)
   local before = settings.get(board.front)
   if not panels.defs[id] then
@@ -201,8 +212,8 @@ local function pick(board, id)
   end
   settings.set(board.front, id)
   panels.defs[id].fresh = nil
-  if before ~= id and not boardsWith(before)[1] then
-    timers.stop("panel." .. before)
+  if before ~= id then
+    left(before)
   end
   -- First, as a page leaves out what comes for a panel that is not in front.
   drawTabs(board)
@@ -266,9 +277,7 @@ function boards.start()
     elseif key == "second" and boards.all.panels2 then
       destroyWidget(boards.all.panels2.id)
       boards.all.panels2 = nil
-      if not boardsWith(settings.get("other"))[1] then
-        timers.stop("panel." .. settings.get("other"))
-      end
+      left(settings.get("other"))
     end
   end)
 end

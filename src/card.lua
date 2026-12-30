@@ -2,7 +2,7 @@
 StickMUD.card = StickMUD.card or {}
 
 local card = StickMUD.card
-local boards, bus, parts, state = StickMUD.boards, StickMUD.bus, StickMUD.parts, StickMUD.state
+local boards, bus, looks, parts, state = StickMUD.boards, StickMUD.bus, StickMUD.looks, StickMUD.parts, StickMUD.state
 local lower, capital = state.lower, state.capital
 
 -- The game takes 20,480 bytes in a line. Nobody reads that much in one go.
@@ -41,7 +41,7 @@ local function present(key)
     return row or told
   end
   return { gender = row.gender, staff = row.staff, away = row.away, pk = row.pk, level = told.level, race = told.race,
-    guild = told.guild, tier = told.tier, words = told.words, tag = told.tag, flair = told.flair }
+    guild = told.guild, id = told.id, heart = told.heart, words = told.words, tag = told.tag, flair = told.flair }
 end
 
 -- What the player is, or why there is nothing to tell.
@@ -163,11 +163,16 @@ local function draw()
   local player, details = present(card.key), state.details[card.key]
   local own = card.key == lower(state.status.name or "")
   local flair = player and player.flair or {}
+  local id = player and player.id
+  if id ~= card.id then
+    card.id = id
+    looks.show("card", { id }, 60)
+  end
   card.oldCalls, card.calls = card.calls, {}
   boards.send(card.board, { t = "card", card = {
     name = card.name, who = who(player), tag = player and player.tag or nil, words = player and player.words or nil,
     away = player and player.away or nil, pk = player and player.pk or nil, staff = player and player.staff or nil,
-    heart = player and player.tier > 0 or nil,
+    heart = player and player.heart or nil,
     portrait = player and parts.portraitPath(player.race, player.gender) or nil,
     frame = flair.frame and parts.framePath(flair.frame) or nil, scene = flair.scene and parts.scenePath(flair.scene) or nil,
     band = flair.card or "gold", color = flair.name and parts.nameToken(flair.name) or nil,
@@ -188,7 +193,8 @@ end
 function card.close()
   if card.key then
     boards.send(card.board, { t = "card" })
-    card.key = nil
+    card.key, card.id = nil, nil
+    looks.show("card")
   end
 end
 
