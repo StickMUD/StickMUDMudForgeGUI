@@ -101,7 +101,7 @@ button.person:hover { background: var(--raised); }
 .tiles .has { border: 1px solid var(--ink); color: var(--ink); background: var(--raised); opacity: 1; }
 .tiles .damaged { border: 2px solid var(--fire); color: var(--fire); }
 
-.bar { justify-content: flex-end; } .bar [data-k=back] { margin-right: auto; }
+.bar { flex-wrap: wrap; justify-content: flex-end; } .bar p { flex: 1 0 100%; min-height: 2.7em; margin: 0; color: var(--dim); } .bar [data-k=back] { margin-right: auto; }
 .fold::before { content: "\25B8"; flex: none; width: .8em; } .fold[aria-expanded=true]::before { content: "\25BE"; }
 .setting { display: flex; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--line); }
 .setting .main { flex: 1 1 170px; min-width: 0; padding: 7px 12px; }
@@ -118,6 +118,11 @@ button.person:hover { background: var(--raised); }
 .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 5px; padding: 8px 12px; }
 .swatches .pick { padding: 6px 4px; }
 .swatches .pick[aria-pressed=true] { outline: 3px solid var(--ink); outline-offset: 1px; }
+.choices .pick { display: grid; justify-items: center; align-content: center; gap: 3px; }
+.choices .pick[aria-pressed=true] { background: var(--raised); color: var(--ink); }
+.choices small { color: var(--dim); } .thumb { width: 100%; height: 40px; object-fit: contain; }
+.field { padding: 8px 12px; } .field span { display: block; padding-bottom: 3px; } .field input { width: 100%; }
+[aria-disabled=true] { opacity: .55; cursor: default; }
 @media (hover: none) { .pick, .bar .plain, .fold, .setting .main { min-height: 44px; } }
 
 .page { padding: 10px 14px; }

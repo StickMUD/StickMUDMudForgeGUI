@@ -32,6 +32,13 @@ local function client(options)
     if c.denied then
       callback(0, nil, "Permission denied")
     end
+  end, post = function(url, body, headers, callback)
+    assert(type(url) == "string" and url:find("^https://"), "Only HTTPS URLs are allowed")
+    assert(type(body) == "string" and type(headers) == "table", "body and headers")
+    c.http[#c.http + 1] = { url = url, body = body, headers = headers, answer = callback }
+    if c.denied then
+      callback(0, nil, "Permission denied")
+    end
   end }
 
   function world.loadModule(path)

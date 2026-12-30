@@ -9,6 +9,7 @@ local help = {
   "gui second on, gui second off: a second window with panels",
   "gui times on, gui times off: the time in front of each line of the chat",
   "gui colors: the colors of the game's text, and which messages are hidden",
+  "gui flair: how others see you",
   "gui show: bring back panels that were closed",
   "gui map: how to see the map as a landscape",
 }
@@ -40,6 +41,7 @@ function commands.start()
     end
   end, { name = "stickmud-gui" })
   addAlias("^gui colors$", "", function() StickMUD.panels.open("display") end, { name = "stickmud-gui-colors" })
+  addAlias("^gui flair$", "", function() StickMUD.panels.open("flair") end, { name = "stickmud-gui-flair" })
   addAlias("^gui show$", "", boards.showAll, { name = "stickmud-gui-show" })
   addAlias("^gui map$", "", function() StickMUD.map.help() end, { name = "stickmud-gui-map" })
   addAlias("^gui help$", "", function() commands.help() end, { name = "stickmud-gui-help" })

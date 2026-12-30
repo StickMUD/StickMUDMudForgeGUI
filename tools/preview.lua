@@ -36,7 +36,7 @@ for _, mode in ipairs({ arg[1] or "night" }) do
     c.receive("Comm.Channel.Text", line)
   end
   frame("Chat", 380, 315, c, "chat")
-  for _, id in ipairs({ "room", "bag", "character", "effects", "skills", "players", "party", "events", "help", "display" }) do
+  for _, id in ipairs({ "room", "bag", "character", "effects", "skills", "players", "flair", "party", "events", "help", "display" }) do
     c = start(mode)
     c.say("panels", "tab", { id = id })
     frame(id, 380, 520, c, "panels")

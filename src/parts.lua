@@ -40,8 +40,17 @@ function parts.framePath(name)
   return name ~= "none" and art .. "frames/" .. name .. ".png" or nil
 end
 
+function parts.crestPath(name)
+  return name ~= "none" and art .. "themes/" .. name .. "-crest@2x.png" or nil
+end
+
 function parts.nameToken(name)
   return colors[name] and name or nil
+end
+
+-- What a word for a choice is written in: the color or the theme that it is about.
+function parts.tintOf(name)
+  return (colors[name] or name == "wind") and name or nil
 end
 
 function parts.nth(rank)
@@ -140,7 +149,7 @@ local function action(def, one)
   return { text = one.text, tip = one.tip, mark = one.mark, call = one.onClick and boards.call(def, one.onClick) or nil }
 end
 
-local function row(def, one)
+function parts.row(def, one)
   local actions = {}
   for _, made in ipairs(one.actions or {}) do
     actions[#actions + 1] = action(def, made)
@@ -165,7 +174,7 @@ function parts.view(def)
   end
   local rows = {}
   for i, one in ipairs(box.list.rows) do
-    rows[i] = row(def, one)
+    rows[i] = parts.row(def, one)
   end
   local view = { kind = "list", rows = rows, empty = box.list.empty }
   if box.input and not box.input.hidden then

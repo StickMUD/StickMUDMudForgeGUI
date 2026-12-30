@@ -44,10 +44,17 @@
     return image;
   }
   const face = (path) => (path ? picture(path, "face") : el("span", { class: "face", "aria-hidden": "true" }, icon("person")));
+  // What was typed goes out after a moment, or before the next click.
+  let waiting = null, waits = 0;
+  function sendTyped() {
+    clearTimeout(waits);
+    if (waiting) say("input", waiting);
+    waiting = null;
+  }
   // A button if there is something to click, else what it would hold.
   function press(call, options, ...children) {
     if (!call) return el(options.tag || "div", { ...options, tag: null }, ...children);
-    return el("button", { ...options, tag: null, click: () => say("call", { id: call }) }, ...children);
+    return el("button", { ...options, tag: null, click: () => { sendTyped(); say("call", { id: call }); } }, ...children);
   }
   function nameOf(text, color) {
     const colors = several[color] && several[color][mode];
@@ -157,7 +164,38 @@
   const picks = (one) => el("div", { class: "picks", role: "group", "aria-label": one.name }, ...list(one.picks).map(pick));
   Object.assign(blocks, {
     bar: (one) => el("div", { class: "find bar" }, ...list(one.buttons).map((button) => press(button.call,
-      { class: "plain", title: button.name, "data-k": button.key }, button.text))),
+      { class: "plain" + (button.strong && !button.off ? " strong" : ""), title: button.name, "data-k": button.key,
+        "aria-disabled": button.off ? "true" : null }, button.text)),
+      one.says && el("p", { "aria-hidden": "true" }, one.says)),
+    card: (one) => el("div", { class: "worn" }, cardTop(one.card)),
+    row: (one) => row(one.row),
+    // The same element each time, so that a screen reader hears what changes in it. One that is only spoken stands
+    // for the words in the bar.
+    status: (one) => {
+      const node = body.querySelector(".status") || el("p", { role: "status" });
+      node.className = (one.spoken ? "unseen" : "hint") + " status";
+      if (node.textContent !== one.text) node.textContent = one.text;
+      return node;
+    },
+    // It stays too while the player types, until the text comes from somewhere else. What was typed and is not sent yet
+    // is newer than that text.
+    field: (one) => {
+      const old = body.querySelector(".field");
+      if (old && waiting) old.dataset.set = one.set;
+      if (old && old.dataset.set === String(one.set)) return old;
+      const panel = front;
+      const input = el("input", { placeholder: one.hint, "data-k": one.key, spellcheck: "true", "aria-label": `${one.title}. ${one.hint}` });
+      input.value = one.value || "";
+      input.addEventListener("input", () => {
+        waiting = { panel, text: input.value };
+        clearTimeout(waits);
+        waits = setTimeout(sendTyped, 150);
+      });
+      return el("div", { class: "field", "data-set": one.set }, el("span", { "aria-hidden": "true" }, one.title), input);
+    },
+    choices: (one) => el("div", { class: "swatches choices", role: "group", "aria-label": one.name }, ...list(one.choices).map((choice) =>
+      press(choice.call, { class: "pick", "aria-pressed": String(choice.chosen === true), "aria-label": choice.name, "data-k": choice.key },
+        choice.image && picture(choice.image, "thumb"), nameOf(choice.text, choice.color), choice.note && el("small", null, choice.note)))),
     fold: (one) => press(one.call, { class: "heading fold", "aria-expanded": String(one.open === true), "data-k": one.key }, one.text),
     hint: (one) => el("p", { class: "hint" }, one.text),
     picks: (one) => el("div", { class: "pickrow" }, one.title && el("span", null, one.title), picks(one)),
@@ -254,7 +292,12 @@
       else if (!view.room && view.empty) made.push(el("p", { class: "nothing" }, view.empty));
     }
     for (const node of [...body.children]) if (!made.includes(node)) node.remove();
-    for (const node of made) if (node !== kept) body.append(node);
+    // What stays is not moved, or it would lose the focus.
+    let next = body.firstChild;
+    for (const node of made) {
+      if (node === next) next = next.nextSibling;
+      else body.insertBefore(node, next);
+    }
     drawn = spot;
     body.scrollTop = at;
     if (held && (same || view.at) && document.activeElement === document.body) {
@@ -293,6 +336,18 @@
 
   // ---- The card and the question ----------------------------------------------------------------------------------
 
+  function cardTop(card, ...more) {
+    const signs = [card.staff && "Staff", card.away && "Away", card.pk && "PK"].filter(Boolean);
+    const top = el("div", { class: "top" + (card.scene ? " pictured" : "") }, card.scene && picture(card.scene, "scene"),
+      el("div", { class: "portrait" }, face(card.portrait), card.frame && picture(card.frame, "frame")),
+      el("div", { class: "words" }, el("h2", null, nameOf(card.name, card.color), card.tag && el("span", { class: "tag" }, card.tag),
+        card.heart && el("span", { class: "heart", title: "Supports StickMUD" }, icon("heart_full"))), el("div", null, card.who),
+      card.words && el("div", null, el("i", null, `“${card.words}”`)),
+      signs[0] && el("div", { class: "note" }, signs.join(", "))), ...more);
+    const band = String(card.band || "gold").replace("gold", "or");
+    top.style.setProperty("--band", `var(--${tints.has(band) ? band : "or"}-fill)`);
+    return top;
+  }
   function closeCard() {
     say("closeCard");
   }
@@ -309,16 +364,7 @@
     if (over.hidden) cardFrom = document.activeElement;
     const fresh = over.hidden || over.dataset.name !== card.name;
     over.dataset.name = card.name;
-    const signs = [card.staff && "Staff", card.away && "Away", card.pk && "PK"].filter(Boolean);
-    const top = el("div", { class: "top" + (card.scene ? " pictured" : "") }, card.scene && picture(card.scene, "scene"),
-      el("div", { class: "portrait" }, face(card.portrait), card.frame && picture(card.frame, "frame")),
-      el("div", { class: "words" }, el("h2", null, nameOf(card.name, card.color), card.tag && el("span", { class: "tag" }, card.tag),
-        card.heart && el("span", { class: "heart", title: "Supports StickMUD" }, icon("heart_full"))), el("div", null, card.who),
-      card.words && el("div", null, el("i", null, `“${card.words}”`)),
-      signs[0] && el("div", { class: "note" }, signs.join(", "))),
-      el("button", { class: "close", "aria-label": "Close", title: "Close", click: closeCard }, icon("close")));
-    const band = String(card.band || "gold").replace("gold", "or");
-    top.style.setProperty("--band", `var(--${tints.has(band) ? band : "or"}-fill)`);
+    const top = cardTop(card, el("button", { class: "close", "aria-label": "Close", title: "Close", click: closeCard }, icon("close")));
     const actions = list(card.actions), made = [top];
     if (actions[0]) made.push(el("div", { class: "buttons" }, ...actions.map((one) => press(one.call, { class: "plain", title: one.tip }, one.text))));
     if (card.tell) {
