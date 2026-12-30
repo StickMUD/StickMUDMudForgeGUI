@@ -163,7 +163,7 @@ local function draw()
   local player, details = present(card.key), state.details[card.key]
   local own = card.key == lower(state.status.name or "")
   local flair = player and player.flair or {}
-  local id = player and player.id
+  local id = card.board.shown and player and player.id or nil
   if id ~= card.id then
     card.id = id
     looks.show("card", { id }, 60)
@@ -179,6 +179,13 @@ local function draw()
     facts = details and not details.missing and facts(details) or {}, actions = actions(player, own),
     tell = player ~= nil and not own and card.takes(card.key) and not tellWords[card.key] or nil,
   } })
+end
+
+-- The window has been hidden or is back.
+function card.follow(board)
+  if card.board == board then
+    draw()
+  end
 end
 
 function card.open(name)

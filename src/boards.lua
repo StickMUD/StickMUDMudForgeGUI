@@ -82,11 +82,18 @@ function boards.open(board, title, place)
   registerWidgetEvent(board.id, "luamsg", function(message) heard(board, message) end)
   setWidgetProperty(board.id, "content", (StickMUD.page:gsub("@KIND@", board.kind)))
   boards.all[board.name] = board
+  board.shown = getWidgetProperty(board.id, "visible") ~= false
+end
+
+-- Opens a window, also one that the player closed.
+local function show(board)
+  showWidget(board.id, true)
+  boards.follow()
 end
 
 function boards.showAll()
   for _, board in pairs(boards.all) do
-    showWidget(board.id, true)
+    show(board)
   end
 end
 
@@ -99,10 +106,11 @@ function panels.register(def)
   panels.defs[def.id] = def
 end
 
+-- The windows on screen that have this panel in front.
 local function boardsWith(id)
   local found = {}
   for _, board in pairs(boards.all) do
-    if board.kind == "panels" and settings.get(board.front) == id then
+    if board.shown and board.kind == "panels" and settings.get(board.front) == id then
       found[#found + 1] = board
     end
   end
@@ -155,7 +163,7 @@ local function flush()
   if boards.tabsWaiting then
     boards.tabsWaiting = false
     for _, board in pairs(boards.all) do
-      if board.kind == "panels" then
+      if board.shown and board.kind == "panels" then
         drawTabs(board)
       end
     end
@@ -220,9 +228,29 @@ local function pick(board, id)
   panels.refresh(id)
 end
 
+-- MudForge does not tell of each way to close a window or to open it again, so this looks once a second. What came in the
+-- meantime is drawn when the window is back.
+function boards.follow()
+  for _, board in pairs(boards.all) do
+    local shown = getWidgetProperty(board.id, "visible") ~= false
+    if shown ~= board.shown then
+      board.shown = shown
+      local id = board.kind == "panels" and settings.get(board.front)
+      if id and shown then
+        panels.defs[id].fresh = nil
+        drawTabs(board)
+        panels.refresh(id)
+      elseif id then
+        left(id)
+      end
+      StickMUD.card.follow(board)
+    end
+  end
+end
+
 -- Brings a panel to the front of the first window, also when that was closed.
 function panels.open(id)
-  showWidget(boards.all.panels.id, true)
+  show(boards.all.panels)
   pick(boards.all.panels, id)
 end
 
@@ -263,6 +291,7 @@ function boards.start()
       bus.on(topic, "panel " .. id, changed(def))
     end
   end
+  timers.every("boards", boards.follow)
   bus.on("settings", "boards", function(key)
     if key == "theme" or key == "textSize" then
       for _, board in pairs(boards.all) do
