@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Builds dist/stickmud-mudforge-<version>.mfp and the Client.Package message that offers it.
 
-usage: tools/build.py [<address of the folder the game will offer the file from>]
+    tools/build.py [<address of the folder the game will offer the file from>] [--mudlet <path>] [--behind "<reason>"]
+
+With an address it is for a release. That needs a checkout of StickMUDMudletGUI, beside this one or where --mudlet says,
+and stops when the copy of the shared files is behind it. --behind goes on all the same, and wants to know why.
 """
+import argparse
 import hashlib
 import json
 import pathlib
@@ -10,6 +14,8 @@ import re
 import subprocess
 import sys
 import zipfile
+
+import sync
 
 root = pathlib.Path(__file__).resolve().parent.parent
 src, dist = root / "src", root / "dist"
@@ -113,7 +119,25 @@ def check(files):
         subprocess.run(["luac5.1", "-p", "-"], input=text.encode(), check=True)
 
 
+def check_copy(mudlet, reason):
+    if not mudlet.is_dir():
+        sys.exit(f"There is no checkout of StickMUDMudletGUI at {mudlet}. Say with --mudlet where it is.")
+    wrong = sync.broken(mudlet)
+    late = [] if wrong else sync.behind(mudlet)
+    if wrong or late and not reason:
+        sys.exit("\n".join(["This copy of the shared files should not be released:", *wrong, *late]))
+    if late:
+        print("Released behind the Mudlet GUI, because:", reason, *late, sep="\n")
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("address", nargs="?")
+    parser.add_argument("--mudlet", type=pathlib.Path, default=root.parent / "StickMUDMudletGUI")
+    parser.add_argument("--behind", metavar="REASON")
+    args = parser.parse_args()
+    if args.address:
+        check_copy(args.mudlet.resolve(), args.behind)
     files = modules()
     files["main.lua"] = (src / "main.lua").read_text().replace("@VERSION@", version)
     check(files)
@@ -139,11 +163,12 @@ def main():
             info.compress_type = zipfile.ZIP_DEFLATED
             bundle.writestr(info, text)
     offer = {"client": "MudForge", "name": "StickMUD", "version": version,
-             "url": (sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "https://example.invalid") + "/" + path.name,
+             "url": (args.address or "https://example.invalid").rstrip("/") + "/" + path.name,
              "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "description": DESCRIPTION}
     (dist / "offer.json").write_text(json.dumps(offer, indent=2) + "\n")
     print(path, path.stat().st_size, "bytes")
     print(offer["sha256"])
 
 
-main()
+if __name__ == "__main__":
+    main()
