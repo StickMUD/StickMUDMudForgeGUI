@@ -1264,7 +1264,22 @@ test("a second window that was away gets the title bar of the others", function(
   c.type("gui second on")
   c.ready("panels2")
   eq(frameOf(c, "panels2"), withBar)
+  -- The same command again, after a choice of the player, and with a restart in between.
+  c.appearances.panels2.showTitleBar = false
+  c.type("gui second off")
+  c.type("gui titles on")
+  local again = client({ saved = c.saved })
+  again.load()
+  again.appearances.panels2 = c.appearances.panels2
+  again.type("gui second on")
+  again.ready("panels2")
+  eq(frameOf(again, "panels2"), withBar, "after a command that changed nothing else")
+  again.appearances.panels2.showTitleBar = false
+  again.type("gui second off")
+  again.type("gui second on")
+  eq(again.appearances.panels2.showTitleBar, false, "the player's choice after that")
   quiet(c)
+  quiet(again)
 end)
 
 test("the buttons in the toolbar show and hide the windows, and follow one that is closed another way", function()
