@@ -461,6 +461,59 @@ local function trying(changes)
   return c
 end
 
+test("the page and the panels have the themes of the look data", function()
+  local all = {}
+  local c = served()
+  local parts, themes = c.world.StickMUD.parts, c.world.StickMUD.lookData.themes
+  for name, theme in pairs(themes) do
+    local worn = parts.finery({ edge = name, sweep = name, movement = "on" })
+    eq({ worn.edge.step, worn.sweep.up or false }, { theme.step, theme.sweep == "up" }, name)
+    for _, mode in ipairs({ "night", "day" }) do
+      local run = require("json").encode(theme.colors[mode])
+      assert(c.widgets.panels.content:find(run, 1, true), "the page lacks the colors of " .. name)
+    end
+    all[name] = "Friend"
+  end
+  all.none = "Friend"
+  local sheet = require("json").decode(tiers)
+  sheet.parts.edge = all
+  answer(c, dressed)
+  c.say("panels", "tab", { id = "flair" })
+  answer(c, require("json").encode(sheet))
+  pass(c)
+  answer(c, own())
+  press(c, "fold edge")
+  for name, theme in pairs(themes) do
+    eq(part(c, "edge " .. name).text, theme.title)
+  end
+  eq({ themes.winter.title, themes.bones.title }, { "Deep Winter", "Old Bones" })
+  quiet(c)
+end)
+
+test("a theme and a scene that this version does not know leave the card and the panel usable", function()
+  local new = { edge = "aurora", crest = "aurora", sweep = "aurora", name = "aurora", scene = "aurora", movement = "on" }
+  local c = served()
+  answer(c, { looks = { [bob] = { marks = { "heart" }, words = "Hi", flair = new } } })
+  eq(row(c, "Bob").note, "Hi")
+  c.say("panels", "call", { id = row(c, "Bob").call })
+  c.advance(0)
+  local card = c.last("panels", "card").card
+  eq(card.name, "Bob")
+  for _, piece in ipairs({ "edge", "crest", "sweep", "scene" }) do
+    eq((card.finery or {})[piece], nil, piece)
+  end
+  local offered = tiers:gsub('"plain": null', '%0, "aurora": "Friend"'):gsub('"movement": {', '"edge": {"none": null, '
+    .. '"aurora": "Friend"}, "crest": {"none": null, "aurora": "Friend"}, "scene": {"none": null, "aurora": "Friend"}, %0')
+  c.say("panels", "tab", { id = "flair" })
+  answer(c, offered)
+  pass(c)
+  answer(c, own({ choices = scene.copy(new, { card = "gold", frame = "none" }) }))
+  press(c, "fold name")
+  assert(part(c, "name gold"), "Your flair is not there")
+  eq(part(c, "name aurora"), nil)
+  quiet(c)
+end)
+
 test("Your flair gets the tiers and the look, and shows what is free to all", function()
   local c = served()
   answer(c, dressed)

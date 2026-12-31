@@ -27,6 +27,23 @@ def drawing(path):
     return re.sub(r">\s+<", "><", text).replace("#000", "currentColor").replace('xmlns="http://www.w3.org/2000/svg" ', "")
 
 
+def look_data():
+    """The table of shared/Core_LookData.lua, which the page needs too."""
+    script = "StickMUD = {} dofile(arg[1]) io.write(dofile(arg[2]).encode(StickMUD.lookData))"
+    made = subprocess.run(["lua5.1", "-", src / "shared/Core_LookData.lua", root / "tests/json.lua"], input=script,
+                          check=True, stdout=subprocess.PIPE, text=True)
+    return json.loads(made.stdout)
+
+
+def sizes(look):
+    """What the pictures around a card measure, as properties that page.css counts with."""
+    edge, crest, sparks = (look["sizes"][name] for name in ("edge", "crest", "sparks"))
+    made = {f"edge-{name}": edge[name] for name in ("top", "bottom", "side", "corner", "length")}
+    made |= {"crest-wide": crest["width"], "crest-high": crest["height"], "crest-line": crest["line"],
+             "sparks-wide": sparks["width"], "sparks-high": sparks["height"]}
+    return " ".join(f"--{name}: {size}px;" for name, size in made.items())
+
+
 def page():
     ui = src / "ui"
     js = (ui / "page.js").read_text()
@@ -34,8 +51,10 @@ def page():
     lua = "\n".join(path.read_text() for path in src.rglob("*.lua"))
     names |= {path.stem for path in (ui / "icons").glob("*.svg") if re.search(rf"\b{path.stem}\b", lua)}
     icons = {name: drawing(ui / "icons" / f"{name}.svg") for name in sorted(names)}
-    js = js.replace("@ICONS@", json.dumps(icons)).replace("@NAMES@", json.dumps(json.loads((ui / "names.json").read_text())))
-    css = (ui / "page.css").read_text().replace("@FONTS@", GUI_FILES + "fonts/")
+    js = js.replace("@ICONS@", json.dumps(icons))
+    look = look_data()
+    js = js.replace("@LOOK@", json.dumps(look, separators=(",", ":"), sort_keys=True))
+    css = (ui / "page.css").read_text().replace("@FONTS@", GUI_FILES + "fonts/").replace("@SIZES@", sizes(look))
     html = (ui / "page.html").read_text().replace("@CSS@", css).replace("@JS@", js)
     if "]==]" in html or js.count("</script"):
         sys.exit("The page has a text that would end it early.")
