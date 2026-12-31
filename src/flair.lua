@@ -299,6 +299,9 @@ function panel:build()
 end
 
 function panel:draw()
+  if not StickMUD.compat.mayConnect() then
+    return
+  end
   -- Each opening asks for the look, and so does a service that has just been turned on.
   if not self.begun or not (state.flair or state.saving) then
     self.begun = true
@@ -312,6 +315,10 @@ function panel:draw()
 end
 
 function panel:view()
+  local notice = parts.notice(self)
+  if notice then
+    return { kind = "blocks", blocks = { notice } }
+  end
   local flair, saving = state.flair, state.saving or {}
   if not looks.active() then
     return { kind = "blocks", blocks = { { kind = "words",

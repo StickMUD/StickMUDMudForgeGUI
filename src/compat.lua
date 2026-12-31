@@ -84,13 +84,24 @@ function registerAnonymousEventHandler(event, handler, oneShot)
   return register(own[event] or event, handler, oneShot)
 end
 
--- MudForge asks the player about each new domain, and the question names only the package and the address.
-local function explain(url)
-  if not StickMUD.settings.get("webTip") then
-    StickMUD.settings.set("webTip", true)
-    echo("MudForge may ask whether StickMUD can reach " .. url:match("^https?://([^/:]+)")
-      .. ". The hearts, colors and words of players come from there. If you deny it, you just don't see them.", "#dfb250")
-  end
+-- MudForge asks the player about each new domain, and its question can't say what the connection is for. So a panel
+-- says it first, and nothing goes out before the player has pressed a button there. Whoever a version without that
+-- button has told about the question has webTip too.
+function compat.mayConnect()
+  return StickMUD.settings.get("webTip")
+end
+
+-- Ends the waits, which grew while everything was held back.
+local function atOnce()
+  local looks = StickMUD.looks
+  looks.again, looks.tierAgain, looks.wait, looks.tierWait = 0, 0, nil, nil
+end
+
+function compat.connect()
+  StickMUD.settings.set("webTip", true)
+  atOnce()
+  StickMUD.panels.refresh("players")
+  StickMUD.panels.refresh("flair")
 end
 
 -- The service itself answers an error with an object that says so. MudForge does not tell the answer's headers, by which
@@ -120,8 +131,18 @@ local function answers(address, good, bad)
 end
 
 function getHTTP(address, headers)
+  if not compat.mayConnect() then
+    -- Mudlet's events never come before the call returns.
+    tempTimer(0, function()
+      raiseEvent(failed, "not allowed yet", address)
+      -- The player may have said yes in between.
+      if compat.mayConnect() then
+        atOnce()
+      end
+    end)
+    return true, address
+  end
   local url = address:gsub("#.*$", "")
-  explain(url)
   http.get(url, next(headers) and headers or nil, answers(address, done, failed))
   return true, address
 end

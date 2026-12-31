@@ -4,7 +4,8 @@ local json = require("json")
 local function client(options)
   options = options or {}
   local c = { now = 1700000000, widgets = {}, appearances = {}, sent = {}, gmcpSent = {}, echoed = {}, logged = {}, prompts = {},
-    saved = options.saved or {}, session = nil, http = {} }
+    -- Unless a test says otherwise, the player has said yes to the supporter service before.
+    saved = options.saved or { settings = { webTip = true } }, session = nil, http = {} }
   local world, handlers, timers, aliases, serial = {}, {}, {}, {}, 0
   local function id(word)
     serial = serial + 1
