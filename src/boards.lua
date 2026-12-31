@@ -43,8 +43,23 @@ function boards.send(board, message)
   end
 end
 
-function boards.look()
-  return { t = "look", mode = settings.get("theme"), size = settings.get("textSize") }
+local function bare(board)
+  return board.kind ~= "vitals" and not settings.get("titles")
+end
+
+function boards.look(board)
+  return { t = "look", mode = settings.get("theme"), size = settings.get("textSize"), bare = bare(board) or nil }
+end
+
+-- Without its title bar MudForge would lay a strip to drag over the top of the tabs, which takes their clicks. With a
+-- chrome of its own there is no strip, and the page has a handle and a button for the settings.
+local function frame(titles)
+  return { showTitleBar = titles, ownChrome = not titles }
+end
+
+-- This is saved over what the player chose for the window, so it is only for a change and not for each start.
+local function dress(board)
+  setWidgetAppearance(board.id, frame(settings.get("titles")))
 end
 
 -- What a page says. "ready" comes when its script has started, and nothing sent before that arrives.
@@ -53,7 +68,7 @@ local function heard(board, message)
   boards.current = board
   if message.event == "ready" then
     board.ready = true
-    boards.send(board, boards.look())
+    boards.send(board, boards.look(board))
     board.draw()
   elseif message.event == "call" then
     local fn = findCall(tostring(data.id))
@@ -77,7 +92,7 @@ end
 function boards.open(board, title, place)
   board.id = createWidget({ type = "html", name = board.name, title = title,
     position = { x = place.x, y = place.y }, size = { width = place.w, height = place.h },
-    appearance = place.appearance, minHeight = place.least })
+    appearance = place.appearance or bare(board) and frame(false) or nil, minHeight = place.least })
   board.ready = false
   registerWidgetEvent(board.id, "luamsg", function(message) heard(board, message) end)
   setWidgetProperty(board.id, "content", (StickMUD.page:gsub("@KIND@", board.kind)))
@@ -89,6 +104,18 @@ end
 local function show(board)
   showWidget(board.id, true)
   boards.follow()
+end
+
+-- Also when nothing changes for the others, as the player can set each window's title bar in MudForge too.
+function boards.titles(on)
+  settings.set("titles", on)
+  settings.set("titlesMissed", boards.all.panels2 == nil)
+  for _, board in pairs(boards.all) do
+    if board.kind ~= "vitals" then
+      dress(board)
+      boards.send(board, boards.look(board))
+    end
+  end
 end
 
 function boards.showAll()
@@ -295,7 +322,7 @@ function boards.start()
   bus.on("settings", "boards", function(key)
     if key == "theme" or key == "textSize" then
       for _, board in pairs(boards.all) do
-        boards.send(board, boards.look())
+        boards.send(board, boards.look(board))
       end
       -- A banner has a picture for the day and one for the night.
       for id in pairs(panels.defs) do
@@ -303,6 +330,11 @@ function boards.start()
       end
     elseif key == "second" and settings.get("second") then
       openSecond()
+      -- Without a gui titles while it was away, the window keeps what the player chose for it.
+      if settings.get("titlesMissed") then
+        dress(boards.all.panels2)
+        settings.set("titlesMissed", false)
+      end
     elseif key == "second" and boards.all.panels2 then
       if StickMUD.card.board == boards.all.panels2 then
         StickMUD.card.close()

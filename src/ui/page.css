@@ -30,6 +30,15 @@ svg { width: 1.3em; height: 1.3em; flex: none; display: block; }
 h2, h3 { font: 1.45em/1.15 Grenze, Vollkorn, Georgia, serif; margin: 0; }
 #body { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 
+#app.bare { --bar: 12px; }
+#bar { display: none; flex: none; height: var(--bar); background: var(--raised); color: var(--dim); }
+.bare #bar { display: flex; }
+#handle { flex: 1; cursor: move; touch-action: none; background: radial-gradient(circle, currentColor 1px, transparent 1.5px) center / 6px 6px; opacity: .55; }
+#bar:hover #handle { opacity: 1; }
+#window { display: flex; align-items: center; justify-content: center; width: 40px; }
+#window svg { transform: rotate(90deg); }
+#window:hover { color: var(--ink); background: var(--field); }
+@media (hover: none) { #app.bare { --bar: 24px; } }
 #tabs { display: flex; flex-wrap: wrap; flex: none; background: var(--raised); border-bottom: 1px solid var(--line); }
 #tabs button { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 27px; padding: 7px 4px 9px; color: var(--dim); }
 #tabs button:hover { color: var(--ink); background: var(--field); }
@@ -132,7 +141,7 @@ button.person:hover { background: var(--raised); }
 .page table { border-collapse: collapse; margin-bottom: .6em; } .page th, .page td { border: 1px solid var(--line); padding: 3px 7px; text-align: left; }
 .page hr { border: 0; border-top: 1px solid var(--line); }
 
-#over, #ask { position: absolute; z-index: 5; inset: 0; overflow: auto; background: var(--field); }
+#over, #ask { position: absolute; z-index: 5; inset: var(--bar, 0px) 0 0; overflow: auto; background: var(--field); }
 #ask { z-index: 6; display: grid; place-content: center; gap: 12px; padding: 16px; }
 #ask p { margin: 0; } .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .stage { overflow: hidden; } #over .stage { min-height: 100%; }

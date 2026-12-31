@@ -3,7 +3,7 @@ local json = require("json")
 
 local function client(options)
   options = options or {}
-  local c = { now = 1700000000, widgets = {}, sent = {}, gmcpSent = {}, echoed = {}, logged = {}, prompts = {},
+  local c = { now = 1700000000, widgets = {}, appearances = {}, sent = {}, gmcpSent = {}, echoed = {}, logged = {}, prompts = {},
     saved = options.saved or {}, session = nil, http = {} }
   local world, handlers, timers, aliases, serial = {}, {}, {}, {}, 0
   local function id(word)
@@ -97,6 +97,14 @@ local function client(options)
     c.widgets[key].hear = fn
   end
   function world.setWidgetProperty(key, name, value) c.widgets[key][name] = value end
+  -- What the player or a plugin has set stays with the name of the window, and goes before what the window is made with.
+  function world.setWidgetAppearance(key, fields)
+    local name = c.widgets[key].made.name
+    c.appearances[name] = c.appearances[name] or {}
+    for field, value in pairs(fields) do
+      c.appearances[name][field] = value
+    end
+  end
   function world.sendWidgetMessage(key, text)
     local widget = c.widgets[key]
     -- What is sent before the page listens is lost.
@@ -218,7 +226,8 @@ local function client(options)
       -- What the plugin's own patterns need of a regular expression, and no more.
       if alias.pattern:find("theme|text", 1, true) then
         local what, value = line:match("^gui (%a+) ?(%S*)$")
-        if what == "theme" or what == "text" or what == "second" or what == "times" then
+        local words = "|" .. alias.pattern:match("%(([%a|]+)%)") .. "|"
+        if what and words:find("|" .. what .. "|", 1, true) then
           alias.fn({ line, what, value ~= "" and value or nil })
           c.advance(0)
           return true
