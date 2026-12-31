@@ -300,6 +300,7 @@
     if (drawn) tops[drawn] = body.scrollTop;
     const same = drawn === spot, kept = same && view.input && body.querySelector(".find");
     const at = same || view.keep ? tops[spot] || 0 : 0, held = document.activeElement && document.activeElement.dataset.k;
+    const inside = body.contains(document.activeElement);
     const made = [];
     if (view.kind === "page") {
       made.push(el("div", { class: "find" }, press(view.back, { class: "plain", "data-k": "back" }, "Back")));
@@ -328,6 +329,9 @@
       const all = [...body.querySelectorAll("[data-k]")];
       const again = all.find((node) => node.dataset.k === held) || all.find((node) => node.dataset.k === view.focus);
       if (again) again.focus({ preventScroll: true });
+    } else if (inside && document.activeElement === document.body && document.hasFocus()) {
+      // Another panel has come, as from a button on a card.
+      tabs.querySelector("[aria-selected=true]").focus();
     }
   }
   function values(all) {
@@ -483,6 +487,11 @@
       over.hidden = true;
       over.replaceChildren();
       if (cardFrom && cardFrom.isConnected) cardFrom.focus();
+      else if (cardFrom && document.hasFocus()) {
+        // The list has been drawn anew under the card.
+        const again = [...body.querySelectorAll("[data-k]")].find((node) => node.dataset.k === cardFrom.dataset.k);
+        (again || tabs.querySelector("[aria-selected=true]")).focus();
+      }
       cardFrom = null;
       return;
     }

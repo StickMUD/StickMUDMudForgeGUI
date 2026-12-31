@@ -140,9 +140,9 @@ end
 
 local function actions(player, own)
   local made, key = {}, card.key
-  local function add(text, tip, command)
+  local function add(text, tip, command, press)
     made[#made + 1] = { text = text, tip = tip,
-      call = boards.call(card, function() StickMUD.typing.press(command, true) end) }
+      call = boards.call(card, press or function() StickMUD.typing.press(command, true) end) }
   end
   if not (player and card.takes(key)) then
     return made
@@ -156,6 +156,11 @@ local function actions(player, own)
     if isIn(state.people, key) and not isIn(state.party and state.party.members or {}, key) then
       add("Invite", "Ask " .. card.name .. " to join your party", "party invite " .. key)
     end
+  elseif looks.active() then
+    add("Your flair", "Choose how others see you", nil, function()
+      card.close()
+      StickMUD.panels.open("flair")
+    end)
   end
   add("More", "See all that the game tells about " .. card.name, "finger " .. key)
   return made
@@ -230,7 +235,8 @@ function card.start()
       draw()
     end
   end)
-  for _, topic in ipairs({ "players", "people", "party" }) do
+  -- "tiers" says, too, that the service has been turned on or off.
+  for _, topic in ipairs({ "players", "people", "party", "tiers" }) do
     bus.on(topic, "card", draw)
   end
   bus.on("connected", "card", function()
