@@ -832,6 +832,18 @@ test("the player's own card has no way to a flair that the game does not have", 
   eq({ #actions, actions[1].text }, { 1, "More" })
 end)
 
+test("an open card gets its way to Your flair when the service is turned on", function()
+  local c = scene.signIn()
+  c.receive("Game.Players.List", { { name = "rowena", id = rowena, race = "human", guild = "druid", level = 60, gender = "female" } })
+  c.say("panels", "tab", { id = "players" })
+  c.say("panels", "call", { id = row(c, "Rowena").call })
+  eq(#c.last("panels", "card").card.actions, 1)
+  c.receive("Char.Look.Info", { id = rowena, url = address })
+  c.advance(0)
+  eq(c.last("panels", "card").card.actions[1].text, "Your flair")
+  quiet(c)
+end)
+
 test("the chat splits lines, answers them, and counts what is unread", function()
   local c = scene.busy()
   local all = {}

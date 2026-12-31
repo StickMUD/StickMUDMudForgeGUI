@@ -487,6 +487,11 @@
       over.hidden = true;
       over.replaceChildren();
       if (cardFrom && cardFrom.isConnected) cardFrom.focus();
+      else if (cardFrom && document.hasFocus()) {
+        // The list has been drawn anew under the card.
+        const again = [...body.querySelectorAll("[data-k]")].find((node) => node.dataset.k === cardFrom.dataset.k);
+        (again || tabs.querySelector("[aria-selected=true]")).focus();
+      }
       cardFrom = null;
       return;
     }

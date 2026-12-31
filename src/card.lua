@@ -235,7 +235,8 @@ function card.start()
       draw()
     end
   end)
-  for _, topic in ipairs({ "players", "people", "party" }) do
+  -- "tiers" says, too, that the service has been turned on or off.
+  for _, topic in ipairs({ "players", "people", "party", "tiers" }) do
     bus.on(topic, "card", draw)
   end
   bus.on("connected", "card", function()
