@@ -216,8 +216,29 @@ function parts.view(def)
   end
   if def.id == "room" then
     view.room = parts.room(def)
+  elseif def.id == "players" then
+    view.notice = parts.notice(def, true)
   end
   return view
+end
+
+-- What the connection to the supporter service is for, and the button that lets it begin. Nil when there is nothing to
+-- ask. With declines there is a button too that takes the question away.
+function parts.notice(def, declines)
+  local settings = StickMUD.settings
+  if StickMUD.compat.mayConnect() or not StickMUD.looks.active() or declines and settings.get("noLooks") then
+    return nil
+  end
+  local buttons = { { text = "Show them", strong = true, call = boards.call(def, StickMUD.compat.connect) } }
+  if declines then
+    buttons[2] = { text = "No thanks", call = boards.call(def, function()
+      settings.set("noLooks", true)
+      panels.refresh(def.id)
+    end) }
+  end
+  return { kind = "notice", buttons = buttons, text = "The hearts, colors and words of players come from StickMUD's "
+    .. "supporter service. To show them, MudForge asks whether StickMUD may connect to supporters.stickmud.com. "
+    .. "Choose Always Allow." }
 end
 
 local places = {

@@ -222,6 +222,8 @@
         choice.image && picture(choice.image, "thumb"), nameOf(choice.text, choice.color), choice.note && el("small", null, choice.note)))),
     fold: (one) => press(one.call, { class: "heading fold", "aria-expanded": String(one.open === true), "data-k": one.key }, one.text),
     hint: (one) => el("p", { class: "hint" }, one.text),
+    notice: (one) => el("div", { class: "notice" }, el("p", null, one.text), el("div", null, ...list(one.buttons).map((button) =>
+      press(button.call, { class: "plain" + (button.strong ? " strong" : ""), "data-k": `notice ${button.text}` }, button.text)))),
     picks: (one) => el("div", { class: "pickrow" }, one.title && el("span", null, one.title), picks(one)),
     sample: (one) => el("div", { class: "preview" }, sample(one.text, one.look)),
     setting: (one) => el("div", { class: "setting" }, press(one.call, { class: "main", "data-k": one.key,
@@ -312,6 +314,7 @@
     } else {
       if (view.input) made.push(kept || find(id, view.input));
       if (view.room) made.push(place(view.room));
+      if (view.notice) made.push(blocks.notice(view.notice));
       const rows = list(view.rows);
       if (rows[0]) made.push(...rows.map(row));
       else if (!view.room && view.empty) made.push(el("p", { class: "nothing" }, view.empty));
@@ -327,7 +330,9 @@
     body.scrollTop = at;
     if (held && (same || view.at) && document.activeElement === document.body) {
       const all = [...body.querySelectorAll("[data-k]")];
-      const again = all.find((node) => node.dataset.k === held) || all.find((node) => node.dataset.k === view.focus);
+      const again = all.find((node) => node.dataset.k === held) || all.find((node) => node.dataset.k === view.focus)
+        // The buttons of a notice go once one of them is pressed.
+        || held.startsWith("notice ") && tabs.querySelector("[aria-selected=true]");
       if (again) again.focus({ preventScroll: true });
     } else if (inside && document.activeElement === document.body && document.hasFocus()) {
       // Another panel has come, as from a button on a card.

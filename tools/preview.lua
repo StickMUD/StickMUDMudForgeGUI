@@ -12,8 +12,8 @@ local function frame(title, w, h, c, name)
   frames[#frames + 1] = { title = title, w = w, h = h, page = page, raw = c.widgets[name].raw }
 end
 
-local function start(mode)
-  local c = scene.busy({ saved = { settings = { theme = mode } } })
+local function start(mode, asked)
+  local c = scene.busy({ saved = { settings = { theme = mode, webTip = asked ~= false } } })
   for _, name in ipairs({ "panels", "chat", "vitals" }) do
     c.widgets[name].raw = {}
     c.ready(name)
@@ -49,6 +49,12 @@ for _, mode in ipairs({ arg[1] or "night" }) do
     c = start(mode)
     c.say("panels", "tab", { id = id })
     frame(id, 380, 520, c, "panels")
+  end
+  for _, id in ipairs({ "players", "flair" }) do
+    c = start(mode, false)
+    c.receive("Char.Look.Info", { id = ("a"):rep(32), url = "https://supporters.stickmud.com" })
+    c.say("panels", "tab", { id = id })
+    frame(id .. " before the yes", 380, 520, c, "panels")
   end
   c = start(mode)
   c.receive("Char.Look.Info", { id = ("a"):rep(32), url = "https://supporters.stickmud.com" })
