@@ -1546,5 +1546,71 @@ test("a player whose map is graphical gets no tip, and gui map says that it is o
   quiet(c)
 end)
 
+local function decoded(path)
+  local file = assert(io.open(path, "rb"))
+  local text = file:read("*a")
+  file:close()
+  return require("json").decode(text)
+end
+
+test("every feature of the Mudlet interface has an answer, and no answer is left over", function()
+  local wanted, got = {}, {}
+  for id in pairs(decoded("src/shared/features.json")) do
+    wanted[id] = true
+  end
+  for id in pairs(decoded("features.json").answers) do
+    got[id] = true
+  end
+  eq(got, wanted)
+end)
+
+test("each answer has what it needs, and each test it names is there", function()
+  local file, names = assert(io.open("tests/run.lua", "rb")), {}
+  for name in file:read("*a"):gmatch('\ntest%("([^"\n]*)"') do
+    names[name] = true
+  end
+  file:close()
+  local needs = { yes = { "test" }, own = { "how" }, no = { "why" }, owed = {}, open = {} }
+  local list = decoded("features.json")
+  for id, one in pairs(list.answers) do
+    for _, key in ipairs(assert(needs[one.is], id .. " has no answer that we know")) do
+      assert(type(one[key]) == "string" and one[key] ~= "", id .. " lacks " .. key)
+    end
+    assert(not one.test or names[one.test], id .. " names a test that is not there: " .. tostring(one.test))
+  end
+  for id, one in pairs(list.own) do
+    for _, key in ipairs({ "what", "why" }) do
+      assert(type(one[key]) == "string" and one[key] ~= "", id .. " lacks " .. key)
+    end
+    assert(names[one.test], id .. " names a test that is not there: " .. tostring(one.test))
+    eq(list.answers[id], nil, id)
+  end
+end)
+
+test("each panel and each gui command belongs to one feature", function()
+  local c = scene.busy()
+  local wanted, got = { panels = {}, commands = {} }, { panels = {}, commands = {} }
+  for _, id in ipairs(c.world.StickMUD.panels.order) do
+    wanted.panels[id] = 1
+  end
+  for _, alias in ipairs(c.aliases) do
+    local words = assert(alias.pattern:match("^%^gui %(?([%a|]+)"), alias.pattern)
+    for word in words:gmatch("%a+") do
+      wanted.commands["gui " .. word] = 1
+    end
+  end
+  local list = decoded("features.json")
+  for _, features in pairs({ list.answers, list.own }) do
+    for _, one in pairs(features) do
+      for kind, count in pairs(got) do
+        for _, name in ipairs(one[kind] or {}) do
+          count[name] = (count[name] or 0) + 1
+        end
+      end
+    end
+  end
+  eq(got, wanted)
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

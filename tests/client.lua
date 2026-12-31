@@ -222,6 +222,7 @@ local function client(options)
     end
   end
 
+  c.aliases = aliases
   function c.type(line)
     for _, alias in ipairs(aliases) do
       -- What the plugin's own patterns need of a regular expression, and no more.
