@@ -95,8 +95,9 @@ class Check(unittest.TestCase):
         self.commit("Not merged")
         self.name_source()
         self.assertOne(self.broken(), "master")
-        self.git("switch", "-q", "later")
-        self.assertIn("master", self.run_tool("sync.py", self.mudlet)[1])
+        code, said = self.run_tool("sync.py", self.mudlet)
+        self.assertEqual(code, 1)
+        self.assertIn("master", said)
 
     def test_a_checkout_without_the_commit_says_what_to_do(self):
         self.name_source("1" * 40)
@@ -179,6 +180,59 @@ class Check(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("--mudlet", said)
         self.assertEqual(self.run_tool("build.py", "https://example.invalid/1", "--mudlet", elsewhere)[0], 0)
+
+    def test_copying_does_not_lose_what_was_edited_here(self):
+        with (self.forge / SHARED_BUS).open("a") as file:
+            file.write("-- a fix\n")
+        (self.forge / "src/ui/icons/mine.svg").write_text("<svg/>")
+        code, said = self.run_tool("sync.py", self.mudlet)
+        self.assertEqual(code, 1)
+        self.assertIn(SHARED_BUS, said)
+        self.assertIn("src/ui/icons/mine.svg", said)
+        self.assertIn("--overwrite", said)
+        self.assertTrue((self.forge / SHARED_BUS).read_text().endswith("-- a fix\n"))
+        self.assertTrue((self.forge / "src/ui/icons/mine.svg").exists())
+        self.assertEqual(self.run_tool("sync.py", self.mudlet, "--overwrite")[0], 0)
+        self.assertEqual(self.broken(), [])
+
+    def test_copying_takes_the_newest_master_and_not_what_is_checked_out(self):
+        old = self.git("rev-parse", "HEAD")
+        self.write(BUS, "-- new")
+        self.commit("The bus is faster")
+        self.name_source(old)
+        self.git("checkout", "-q", old)
+        self.write(BUS, "-- not committed")
+        self.assertEqual(self.run_tool("sync.py", self.mudlet)[0], 0)
+        self.assertEqual((self.forge / SHARED_BUS).read_text(), "-- new")
+        self.assertEqual((self.broken(), self.behind()), ([], []))
+
+    def test_copying_never_goes_back_to_an_older_master(self):
+        old = self.git("rev-parse", "HEAD")
+        self.write(BUS, "-- new")
+        self.commit("The bus is faster")
+        self.assertEqual(self.run_tool("sync.py", self.mudlet)[0], 0)
+        self.git("update-ref", "refs/heads/master", old)
+        code, said = self.run_tool("sync.py", self.mudlet)
+        self.assertEqual(code, 1)
+        self.assertIn("master", said)
+        self.assertEqual((self.forge / SHARED_BUS).read_text(), "-- new")
+
+    def test_copying_a_script_that_is_gone_says_so_and_copies_nothing(self):
+        self.write(BUS, "-- new")
+        self.git("mv", "src/scripts/StickMUD/Panel_Help.lua", "src/scripts/StickMUD/Panel_Pages.lua")
+        self.commit("Help has another name")
+        before = (self.forge / SHARED_BUS).read_text()
+        code, said = self.run_tool("sync.py", self.mudlet)
+        self.assertEqual(code, 1)
+        self.assertIn("src/scripts/StickMUD/Panel_Help.lua", said)
+        self.assertEqual((self.forge / SHARED_BUS).read_text(), before)
+
+    def test_a_script_that_nobody_copies_any_more_is_named(self):
+        (self.forge / "src/shared/Core_Old.lua").write_text("-- old")
+        self.assertOne(self.broken(), "src/shared/Core_Old.lua")
+
+    def test_the_check_says_what_it_compared_with(self):
+        self.assertIn(self.git("rev-parse", "--short", "HEAD"), self.run_tool("sync.py", "--check", self.mudlet)[1])
 
     def test_copying_brings_all_and_leaves_nothing_else(self):
         self.write(BUS, "-- new")
