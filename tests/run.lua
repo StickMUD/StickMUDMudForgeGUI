@@ -1221,6 +1221,7 @@ test("the title bars go and come back, and the pages know", function()
   for _, name in ipairs({ "panels", "panels2", "chat" }) do
     eq(frameOf(again, name), without, name .. " after a restart")
   end
+  eq(again.last("vitals", "look").bare, nil, "the vitals after a restart")
   eq(again.appearances, {}, "what a start sets over the player's own choices")
   c.type("gui titles on")
   for _, name in ipairs({ "panels", "panels2", "chat" }) do
@@ -1228,6 +1229,29 @@ test("the title bars go and come back, and the pages know", function()
   end
   quiet(c)
   quiet(again)
+end)
+
+test("gui titles also undoes what the player set in a window's own settings", function()
+  local c = scene.busy()
+  c.type("gui titles off")
+  c.appearances.panels.showTitleBar = true
+  c.type("gui titles off")
+  eq(frameOf(c, "panels"), without)
+  c.type("gui titles on")
+  c.appearances.chat.showTitleBar = false
+  c.type("gui titles on")
+  eq(frameOf(c, "chat"), withBar)
+  quiet(c)
+end)
+
+test("a second window keeps the title bar that the player chose for it", function()
+  local c = scene.busy()
+  c.type("gui second on")
+  c.appearances.panels2 = { showTitleBar = false }
+  c.type("gui second off")
+  c.type("gui second on")
+  eq(c.appearances.panels2, { showTitleBar = false })
+  quiet(c)
 end)
 
 test("a second window that was away gets the title bar of the others", function()

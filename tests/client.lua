@@ -126,6 +126,10 @@ local function client(options)
   function world.getWidgetProperty(key, name)
     return c.widgets[key][name]
   end
+  function world.getWidgetSettings(key)
+    local set = c.appearances[c.widgets[key].made.name]
+    return set and { appearance = json.decode(json.encode(set)) } or nil
+  end
   if not options.noToolbar then
     function world.toolbarArea(name, made)
       local bar = { items = {}, sets = 0 }

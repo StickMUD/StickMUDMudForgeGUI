@@ -24,8 +24,10 @@ local function set(what, value)
     settings.set("theme", value)
   elseif what == "text" and tonumber(value) and tonumber(value) >= 11 and tonumber(value) <= 24 then
     settings.set("textSize", math.floor(tonumber(value)))
-  elseif (what == "second" or what == "times" or what == "titles") and (value == "on" or value == "off") then
+  elseif (what == "second" or what == "times") and (value == "on" or value == "off") then
     settings.set(what, value == "on")
+  elseif what == "titles" and (value == "on" or value == "off") then
+    boards.titles(value == "on")
   else
     return false
   end

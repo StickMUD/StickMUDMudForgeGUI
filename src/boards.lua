@@ -106,6 +106,17 @@ local function show(board)
   boards.follow()
 end
 
+-- Also when nothing changes for the others, as the player can set each window's title bar in MudForge too.
+function boards.titles(on)
+  settings.set("titles", on)
+  for _, board in pairs(boards.all) do
+    if board.kind ~= "vitals" then
+      dress(board)
+      boards.send(board, boards.look(board))
+    end
+  end
+end
+
 function boards.showAll()
   for _, board in pairs(boards.all) do
     show(board)
@@ -316,17 +327,14 @@ function boards.start()
       for id in pairs(panels.defs) do
         panels.refresh(id)
       end
-    elseif key == "titles" then
-      for _, board in pairs(boards.all) do
-        if board.kind ~= "vitals" then
-          dress(board)
-          boards.send(board, boards.look(board))
-        end
-      end
     elseif key == "second" and settings.get("second") then
       openSecond()
-      -- The title bars may have come or gone while it was away.
-      dress(boards.all.panels2)
+      -- The title bars may have come or gone while it was away. Only gui titles sets ownChrome, so without it the window
+      -- has what the player chose.
+      local saved = getWidgetSettings(boards.all.panels2.id)
+      if saved and saved.appearance and saved.appearance.ownChrome == settings.get("titles") then
+        dress(boards.all.panels2)
+      end
     elseif key == "second" and boards.all.panels2 then
       if StickMUD.card.board == boards.all.panels2 then
         StickMUD.card.close()
