@@ -852,6 +852,53 @@ test("every panel draws in a busy session, and with nothing", function()
   end
 end)
 
+test("each panel tells what the game sent for it", function()
+  local c = scene.busy()
+  for id, words in pairs({
+    character = { "Level 60 human druid", "40,000,000 experience to level 61", "21/24", "the Keeper of Oaks", "Hungry", "Helmet: worn" },
+    effects = { "Afflictions", "Drink an antidote.", "Abilities", "Thornward", "5m 00s", "Defenses", "Barkskin" },
+    skills = { "Ironmind", "+0.37%", "Combat", "Best: Non-existent", "Guild help" },
+    party = { "The Lanternwrights", "Leader, level 1", "Mortaltwo", "Health", "60 / 60", "Fatigue, low" },
+    events = { "Zombie Apocalypse", "1. Mortalone", "12 kills", "Solo Hunt" },
+    help = { "Communication", "Guilds", "Find a topic" },
+  }) do
+    c.say("panels", "tab", { id = id })
+    c.advance(0)
+    local shown = require("json").encode(c.last("panels", "view", id).view)
+    for _, one in ipairs(words) do
+      assert(shown:find(one, 1, true), id .. " lacks " .. one)
+    end
+  end
+  quiet(c)
+end)
+
+test("a card has the clan tag, and offers Find and Invite", function()
+  local c = scene.busy()
+  c.say("panels", "tab", { id = "players" })
+  local bob = find(c.last("panels", "view", "players").view.rows, "Bob")
+  c.say("panels", "call", { id = bob.call })
+  local card, offers = c.last("panels", "card").card, {}
+  for _, one in ipairs(card.actions) do
+    offers[one.text:match("^%a+")] = one.call
+  end
+  eq({ bob.tag, card.tag }, { "EMBER", "EMBER" })
+  for word, command in pairs({ Find = "\\where bob", Invite = "\\party invite bob" }) do
+    c.say("panels", "call", { id = assert(offers[word], "no " .. word) })
+    eq(c.sent[#c.sent], command)
+  end
+  quiet(c)
+end)
+
+test("gui times puts the time before each line of the chat", function()
+  local c = scene.busy()
+  c.ready("chat")
+  eq(c.last("chat", "lines").lines[1].time, nil)
+  c.type("gui times on")
+  c.advance(0)
+  assert(c.last("chat", "lines").lines[1].time:find("^%d%d:%d%d$"))
+  quiet(c)
+end)
+
 test("a click on a thing sends its command, and a drop asks first", function()
   local c = scene.busy()
   local view = c.last("panels", "view", "room").view

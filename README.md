@@ -68,10 +68,13 @@ It shows only the room you are in, and only what you can see there.
 
 `src/main.lua` is the plugin, the other files in `src` are its modules, and `src/ui` is the page that draws each window.
 The files in `src/shared` come unchanged from the
-[GUI for Mudlet](https://github.com/StickMUD/StickMUDMudletGUI). Do not edit them here. To fetch them again, name the
-folder with your clone of that repository, for example:
+[GUI for Mudlet](https://github.com/StickMUD/StickMUDMudletGUI). Do not edit them here. To copy them again, fetch in your
+clone of that repository, and name its folder, for example:
 
+    git -C ../StickMUDMudletGUI fetch --all --tags
     python3 tools/sync.py ../StickMUDMudletGUI
+
+It copies from `master` as it was fetched, and stops when a file was edited here.
 
 Build the package and run the tests, with Python 3 and Lua 5.1. GitHub runs them for each pull request:
 
@@ -94,7 +97,9 @@ best that its client offers.
    later. That one client can't have it is never a reason to leave it out of the others.
 3. The shared part goes into the GUI for Mudlet, with its tests and a line in its `features.json`.
 4. Copy it here in the same piece of work, also when this interface doesn't show it yet. The tests then ask for an answer
-   in `features.json` here. After that, `python3 tools/features.py` writes [the list](docs/features.md) again.
+   in `features.json` here. After that, `python3 tools/features.py` writes [the list](docs/features.md) again. An issue in
+   the GUI for Mudlet says when the copy is behind. To close it, start the workflow "Compare MudForge's copy of the
+   shared scripts" there once the copy is merged.
 5. Each client is released when it is ready.
 6. play.stickmud.com moves to the new GUI for Mudlet with a release of its own.
 7. `help flair` in the game, and other pages that name clients, change once players have the release.

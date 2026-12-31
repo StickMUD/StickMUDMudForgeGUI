@@ -12,7 +12,7 @@
     },
     "character": {
       "is": "yes",
-      "tests": ["every panel draws in a busy session, and with nothing"],
+      "tests": ["each panel tells what the game sent for it"],
       "panels": ["character"]
     },
     "guild-section": {
@@ -21,12 +21,12 @@
     },
     "effects": {
       "is": "yes",
-      "tests": ["every panel draws in a busy session, and with nothing"],
+      "tests": ["each panel tells what the game sent for it"],
       "panels": ["effects"]
     },
     "skills": {
       "is": "yes",
-      "tests": ["every panel draws in a busy session, and with nothing"],
+      "tests": ["each panel tells what the game sent for it"],
       "panels": ["skills"]
     },
     "players": {
@@ -36,7 +36,10 @@
     },
     "card": {
       "is": "yes",
-      "tests": ["a player's card shows their flair, and tells"]
+      "tests": [
+        "a player's card shows their flair, and tells",
+        "a card has the clan tag, and offers Find and Invite"
+      ]
     },
     "card-honors": {
       "is": "open",
@@ -46,6 +49,7 @@
       "is": "yes",
       "tests": [
         "a card has all that is around it, and what moves only with movement on",
+        "a card has the clan tag, and offers Find and Invite",
         "the list of players shows what the service says of them",
         "the page and the panels have the themes of the look data"
       ]
@@ -69,17 +73,17 @@
     },
     "party": {
       "is": "yes",
-      "tests": ["every panel draws in a busy session, and with nothing"],
+      "tests": ["each panel tells what the game sent for it"],
       "panels": ["party"]
     },
     "events": {
       "is": "yes",
-      "tests": ["every panel draws in a busy session, and with nothing"],
+      "tests": ["each panel tells what the game sent for it"],
       "panels": ["events"]
     },
     "help": {
       "is": "yes",
-      "tests": ["every panel draws in a busy session, and with nothing"],
+      "tests": ["each panel tells what the game sent for it"],
       "panels": ["help"]
     },
     "colors": {
@@ -92,6 +96,7 @@
       "is": "yes",
       "tests": [
         "the chat splits lines, answers them, and counts what is unread",
+        "gui times puts the time before each line of the chat",
         "only what somebody else says is unread"
       ],
       "commands": ["gui times"]
