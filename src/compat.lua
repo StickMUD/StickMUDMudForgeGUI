@@ -91,11 +91,15 @@ function compat.mayConnect()
   return StickMUD.settings.get("webTip")
 end
 
-function compat.connect()
+-- Ends the waits, which grew while everything was held back.
+local function atOnce()
   local looks = StickMUD.looks
+  looks.again, looks.tierAgain, looks.wait, looks.tierWait = 0, 0, nil, nil
+end
+
+function compat.connect()
   StickMUD.settings.set("webTip", true)
-  -- Without the wait that grew while everything was held back.
-  looks.again, looks.tierAgain = 0, 0
+  atOnce()
   StickMUD.panels.refresh("players")
   StickMUD.panels.refresh("flair")
 end
@@ -129,7 +133,13 @@ end
 function getHTTP(address, headers)
   if not compat.mayConnect() then
     -- Mudlet's events never come before the call returns.
-    tempTimer(0, function() raiseEvent(failed, "not allowed yet", address) end)
+    tempTimer(0, function()
+      raiseEvent(failed, "not allowed yet", address)
+      -- The player may have said yes in between.
+      if compat.mayConnect() then
+        atOnce()
+      end
+    end)
     return true, address
   end
   local url = address:gsub("#.*$", "")

@@ -42,9 +42,10 @@ window. Hide a window with its button in the bar at the bottom.
 ## Hearts, colors and words
 
 What players have chosen for their names and cards comes from StickMUD's supporter service, not from the game. The
-service is asked for nothing until you press **Show them** in the list of players or in **Your flair**. MudForge then
-asks whether `stickmud` can reach `supporters.stickmud.com`. Choose **Always Allow**. If you deny it, or press **No
-thanks**, everything else still works. **Your flair** keeps the button in case you change your mind.
+service is asked for nothing until you press **Show them** in the list of players or in **Your flair**, unless a version
+before 1.9.0 has told you about it already. MudForge then asks whether `stickmud` can reach `supporters.stickmud.com`.
+Choose **Always Allow**. If you deny it, or press **No thanks**, everything else still works. **Your flair** keeps the
+button in case you change your mind.
 
 After **Deny**, or when the question closed by itself after 30 seconds, restart MudForge to be asked again. MudForge
 keeps an **Always Deny** until you uninstall the package.

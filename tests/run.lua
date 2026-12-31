@@ -365,6 +365,41 @@ test("the yes in one window goes for the other one too", function()
   eq(asked, 1, "requests for the list")
 end)
 
+test("an error after a late yes is tried again as soon as any other", function()
+  for _, seconds in ipairs({ 0, 1000 }) do
+    local c = served({ saved = {} })
+    c.advance(seconds)
+    click(c, notice(c).buttons, "Show them")
+    c.http[1].answer(503, "")
+    c.advance(61)
+    eq(#c.http, 2, "requests a minute after an error, with the yes after " .. seconds)
+  end
+end)
+
+test("a yes at the moment a request is held back loses nothing", function()
+  local c = served({ saved = {} })
+  local yes = find(notice(c).buttons, "Show them").call
+  -- A request is held back now, and its end is still to come.
+  c.world.StickMUD.looks.again = 0
+  c.world.StickMUD.looks.show("players", { bob })
+  c.widgets.panels.hear({ event = "call", data = { id = yes } })
+  c.advance(2)
+  eq(#c.http, 1, "requests")
+end)
+
+test("the notice comes and goes with the service, also when the list stays the same", function()
+  local c = scene.signIn({ saved = {} })
+  c.receive("Game.Players.List", { { name = "bob", race = "elf", guild = "mage", level = 88 } })
+  c.say("panels", "tab", { id = "players" })
+  eq(notice(c), nil)
+  c.receive("Char.Look.Info", { id = rowena, url = address })
+  c.advance(0)
+  assert(notice(c), "no notice")
+  c.receive("Char.Flair", scene.copy(fixtures["Char.Flair"] or {}))
+  c.advance(0)
+  eq(notice(c), nil)
+end)
+
 -- What GET /tiers sends. Lua has no null, so this is text.
 local tiers = [[{"tiers": [{"name": "Friend", "description": "A 5\" heart."}, {"name": "Patron", "description": "A frame."}],
   "marks": {"heart": "Friend"}, "parts": {"card": {"gold": null, "fire": null}, "name": {"plain": null, "gold": "Friend"},

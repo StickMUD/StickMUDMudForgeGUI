@@ -241,6 +241,13 @@ function parts.notice(def, declines)
     .. "Choose Always Allow." }
 end
 
+-- "tiers" says that the service has been turned on or off, which need not change the list.
+StickMUD.bus.on("tiers", "notice", function()
+  if not StickMUD.compat.mayConnect() then
+    panels.refresh("players")
+  end
+end)
+
 local places = {
   shop = "Shop", bank = "Bank", trainer = "Trainer", quest = "Quest", pub = "Pub", post = "Post office", guild = "Guild",
 }
