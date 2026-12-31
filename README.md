@@ -44,8 +44,9 @@ Choose **Always Allow** to see hearts, colors and words. If you deny it, everyth
 After **Deny**, or when the question closed by itself after 30 seconds, restart MudForge to be asked again. MudForge
 keeps an **Always Deny** until you uninstall the package.
 
-Your own look is in the panel **Your flair**, the one with the heart. Try on what you like, then press **Wear this**.
-A card shows all of it, as in the Mudlet GUI. Nothing moves while your system is set to reduce motion.
+Your own look is in the panel **Your flair**, the one with the heart. You can also click your own name and press **Your
+flair** on your card. Try on what you like, then press **Wear this**. A card shows all of it, as in the Mudlet GUI.
+Nothing moves while your system is set to reduce motion.
 
 In a browser, MudForge sends these requests through its own server, also the pass that lets you change your look. The
 pass is for that one character's look only, and it ends after ten minutes.
@@ -75,8 +76,8 @@ Build the package and run the tests, with Python 3 and Lua 5.1:
 
 ## Releasing it
 
-Wait until all that the version needs is live. 1.7.0 needs version 0.3.0 of the supporter service and its proxy file, or
-**Wear this** fails.
+Wait until all that the version needs is live. 1.7.0 and later need version 0.3.0 of the supporter service and its proxy
+file, or **Wear this** fails.
 
 1. Change `VERSION`.
 2. Build with the folder that the file will be downloaded from:

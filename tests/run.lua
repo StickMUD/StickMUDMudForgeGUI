@@ -803,6 +803,35 @@ test("a player's card shows their flair, and tells", function()
   quiet(c)
 end)
 
+test("the player's own card leads to Your flair", function()
+  local function button(c, board)
+    for _, action in ipairs(c.last(board, "card").card.actions) do
+      if action.text == "Your flair" then
+        return action
+      end
+    end
+  end
+  local c = served()
+  c.say("panels", "call", { id = row(c, "Bob").call })
+  eq(button(c, "panels"), nil, "on somebody else's card")
+  c.say("panels", "closeCard")
+  c.say("panels", "call", { id = row(c, "Rowena").call })
+  c.say("panels", "call", { id = button(c, "panels").call })
+  eq(c.last("panels", "card").card, nil, "the card")
+  eq(c.last("panels", "tabs").front, "flair")
+  c.advance(0)
+  eq({ status(c), count(c.gmcpSent, "Char.Look.Edit"), #c.sent }, { "Getting your flair.", 1, 0 })
+  quiet(c)
+end)
+
+test("the player's own card has no way to a flair that the game does not have", function()
+  local c = scene.busy()
+  c.say("panels", "tab", { id = "players" })
+  c.say("panels", "call", { id = find(c.last("panels", "view", "players").view.rows, "Rowena").call })
+  local actions = c.last("panels", "card").card.actions
+  eq({ #actions, actions[1].text }, { 1, "More" })
+end)
+
 test("the chat splits lines, answers them, and counts what is unread", function()
   local c = scene.busy()
   local all = {}
