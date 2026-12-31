@@ -86,9 +86,13 @@ file, or **Wear this** fails.
 1. Change `VERSION`.
 2. Build with the folder that the file will be downloaded from:
    `python3 tools/build.py https://github.com/StickMUD/StickMUDMudForgeGUI/releases/download/<version>`
-3. Publish `dist/stickmud-mudforge-<version>.mfp` as a release with that version as its tag.
-4. Put the version, the address and the sha256 from `dist/offer.json` in `src/include/gmcp_defs.h` of StickMUD. MudForge
-   refuses a file whose sha256 differs, and the game offers nothing while the sha256 is empty.
+3. Publish `dist/stickmud-mudforge-<version>.mfp` as a release with that version as its tag, marked as a pre-release. The
+   game reads the releases from GitHub every hour, and offers a pre-release only to testers.
+4. When it works for them, take the mark off. Everybody is offered it within the hour, or at once after
+   `gui release refresh` in the game. Put the mark back to go back to the version before.
+
+GitHub gives the game the sha256 of the file, and MudForge refuses a file that differs from it. So never replace the
+file of a release: publish a new version.
 
 ## License
 
