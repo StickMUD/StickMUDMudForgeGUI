@@ -362,6 +362,12 @@
     all[(at + step + all.length) % all.length].click();
   });
 
+  // ---- The window without its title bar ---------------------------------------------------------------------------
+
+  document.getElementById("handle").addEventListener("pointerdown", (event) => mudforge.startDrag(event));
+  document.getElementById("window").append(icon("more"));
+  document.getElementById("window").addEventListener("click", () => mudforge.showSettings());
+
   // ---- The card and the question ----------------------------------------------------------------------------------
 
   function cardTop(card) {
@@ -614,6 +620,7 @@
       mode = message.mode === "day" ? "day" : "night";
       app.dataset.mode = mode;
       app.style.fontSize = `${Number(message.size) || 14}px`;
+      app.classList.toggle("bare", message.bare === true);
     },
     tabs: drawTabs,
     view: (message) => panel(message.panel, message.view || {}),

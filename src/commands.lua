@@ -8,6 +8,7 @@ local help = {
   "gui text 11 to 24: the size of the text in the panels",
   "gui second on, gui second off: a second window with panels",
   "gui times on, gui times off: the time in front of each line of the chat",
+  "gui titles on, gui titles off: the title bars of the panels and the chat",
   "gui colors: the colors of the game's text, and which messages are hidden",
   "gui flair: how others see you",
   "gui show: bring back panels that were closed",
@@ -23,7 +24,7 @@ local function set(what, value)
     settings.set("theme", value)
   elseif what == "text" and tonumber(value) and tonumber(value) >= 11 and tonumber(value) <= 24 then
     settings.set("textSize", math.floor(tonumber(value)))
-  elseif (what == "second" or what == "times") and (value == "on" or value == "off") then
+  elseif (what == "second" or what == "times" or what == "titles") and (value == "on" or value == "off") then
     settings.set(what, value == "on")
   else
     return false
@@ -33,7 +34,7 @@ end
 
 -- "gui on" and "gui off" are the game's own.
 function commands.start()
-  addAlias("^gui (theme|text|second|times)(?: (\\S+))?$", "", function(matches)
+  addAlias("^gui (theme|text|second|times|titles)(?: (\\S+))?$", "", function(matches)
     if set(matches[2]:lower(), (matches[3] or ""):lower()) then
       say("Done.")
     else

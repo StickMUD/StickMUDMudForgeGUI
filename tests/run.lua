@@ -1189,10 +1189,58 @@ test("the settings stay, and wrong ones get the help", function()
   eq(again.widgets.panels2, nil)
   local before = #again.echoed
   again.type("gui text 99")
-  eq(#again.echoed, before + 8)
+  eq(#again.echoed, before + 9)
   eq(again.last("panels", "look").size, 18)
   quiet(c)
   quiet(again)
+end)
+
+local function frameOf(c, name)
+  local made, set = c.widgets[name].made.appearance or {}, c.appearances[name] or {}
+  local bar, own = set.showTitleBar, set.ownChrome
+  if bar == nil then bar = made.showTitleBar end
+  if own == nil then own = made.ownChrome end
+  return { bar = bar ~= false, own = own == true, page = c.last(name, "look").bare == true }
+end
+local withBar, without = { bar = true, own = false, page = false }, { bar = false, own = true, page = true }
+
+test("the title bars go and come back, and the pages know", function()
+  local c = scene.busy()
+  c.type("gui second on")
+  c.ready("panels2")
+  for _, name in ipairs({ "panels", "panels2", "chat" }) do
+    eq(frameOf(c, name), withBar, name)
+  end
+  c.type("gui titles off")
+  for _, name in ipairs({ "panels", "panels2", "chat" }) do
+    eq(frameOf(c, name), without, name)
+  end
+  eq({ c.appearances.vitals, c.last("vitals", "look").bare }, {}, "the vitals never have one")
+  local again = client({ saved = c.saved })
+  again.load()
+  for _, name in ipairs({ "panels", "panels2", "chat" }) do
+    eq(frameOf(again, name), without, name .. " after a restart")
+  end
+  eq(again.appearances, {}, "what a start sets over the player's own choices")
+  c.type("gui titles on")
+  for _, name in ipairs({ "panels", "panels2", "chat" }) do
+    eq(frameOf(c, name), withBar, name)
+  end
+  quiet(c)
+  quiet(again)
+end)
+
+test("a second window that was away gets the title bar of the others", function()
+  local c = scene.busy()
+  c.type("gui second on")
+  c.ready("panels2")
+  c.type("gui titles off")
+  c.type("gui second off")
+  c.type("gui titles on")
+  c.type("gui second on")
+  c.ready("panels2")
+  eq(frameOf(c, "panels2"), withBar)
+  quiet(c)
 end)
 
 test("the buttons in the toolbar show and hide the windows, and follow one that is closed another way", function()
