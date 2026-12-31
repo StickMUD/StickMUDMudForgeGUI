@@ -22,7 +22,7 @@ The web client on [play.stickmud.com](https://play.stickmud.com) runs the GUI fo
 | Players: who is on, with a filter | Yes | Yes | |
 | A player's card, with Find, Invite and a box for a tell | Yes | Yes | |
 | A player's honors as icons on the card | Yes | Not decided | The card has the same facts as rows of text. |
-| The looks of supporters: hearts, tags, words, and all nine parts of flair in the list and on the card | Yes | Yes | |
+| The looks of supporters: hearts, words, clan tags, and all nine parts of flair in the list and on the card | Yes | Yes | |
 | A switch that keeps other players' flair still | Yes | In its own way | Nothing moves while the player's system is set to reduce motion. |
 | Your flair: try on every part of a look and wear it | Yes | Yes | |
 | Support: what each tier adds, and buttons to support the game | Yes | Not decided | "Your flair" has the links to support the game as text. |
@@ -33,16 +33,19 @@ The web client on [play.stickmud.com](https://play.stickmud.com) runs the GUI fo
 | Chat in tabs, with times, replies and a count of what is unread | Yes | Yes | |
 | Chat shows each channel in the colors that the player gave it | Yes | Not decided | Worth adding. Most of what it needs is there already. |
 | Vitals: the character's points, the enemy, and effects that run out | Yes | Yes | |
+| More room for the effects beside the vitals: a row of their own | Yes | In its own way | The effects in the window Vitals go on in the next row when one is full. |
 | A bar with the vitals for a small screen | Yes | Not decided | Find out first how the windows look on a phone. |
 | A banner for a special moment, such as a new level | Yes | Not decided | Worth adding. The shared scripts report the moments already. |
 | The map in a panel, with the exits as a compass | Yes | In its own way | MudForge has a map of its own, and the panel Room has the exits. |
 | Watch: the game's videos in a panel | Yes | Not decided | Find out first what MudForge does with a video from the game. |
 | Buttons for channels and for each kind of sound | Yes | Not decided | The game's own commands do the same. |
+| A speaker that turns all sound off and on, and shows which | Yes | Not decided | The game's own commands do the same. |
 | Three layouts, and panels that can go to another place or be turned off | Yes | In its own way | MudForge arranges the windows itself, and there is a second window for panels. |
 | Colors for day and for night | Yes | Yes | |
 | An accent color in place of gold | Yes | Not decided | |
 | The game's own window takes the interface's background | Yes | Not decided | |
-| A text size for all panels | Yes | Yes | |
+| A text size for each panel, in its menu | Yes | In its own way | One size for all windows, with a command. |
+| Names and roles for a screen reader on all that can be used | Yes | In its own way | The page of each window names its controls and says aloud what changed. |
 | The map as a landscape that you walk through | No | Yes | MudForge's own map does this. |
 | Buttons in the client's toolbar that show and hide the windows | No | Yes | In Mudlet the panels are part of its window, with a rail of icons. |
 | Title bars that can be turned off | No | Yes | In Mudlet the panels are part of its window and have no title bars. |

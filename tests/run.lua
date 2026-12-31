@@ -1564,25 +1564,31 @@ test("every feature of the Mudlet interface has an answer, and no answer is left
   eq(got, wanted)
 end)
 
-test("each answer has what it needs, and each test it names is there", function()
+test("each answer has what it needs, and the tests it names are there", function()
   local file, names = assert(io.open("tests/run.lua", "rb")), {}
   for name in file:read("*a"):gmatch('\ntest%("([^"\n]*)"') do
     names[name] = true
   end
   file:close()
-  local needs = { yes = { "test" }, own = { "how" }, no = { "why" }, owed = {}, open = {} }
+  local function check(id, one, must)
+    assert(one.tests and one.tests[1] or not must, id .. " names no test")
+    for _, name in ipairs(one.tests or {}) do
+      assert(names[name], id .. " names a test that is not there: " .. name)
+    end
+  end
+  local needs = { yes = {}, own = { "how" }, no = { "why" }, owed = {}, open = {} }
   local list = decoded("features.json")
   for id, one in pairs(list.answers) do
     for _, key in ipairs(assert(needs[one.is], id .. " has no answer that we know")) do
       assert(type(one[key]) == "string" and one[key] ~= "", id .. " lacks " .. key)
     end
-    assert(not one.test or names[one.test], id .. " names a test that is not there: " .. tostring(one.test))
+    check(id, one, one.is == "yes")
   end
   for id, one in pairs(list.own) do
     for _, key in ipairs({ "what", "why" }) do
       assert(type(one[key]) == "string" and one[key] ~= "", id .. " lacks " .. key)
     end
-    assert(names[one.test], id .. " names a test that is not there: " .. tostring(one.test))
+    check(id, one, true)
     eq(list.answers[id], nil, id)
   end
 end)
