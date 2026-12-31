@@ -130,10 +130,14 @@ for _, mode in ipairs({ arg[1] or "night" }) do
     click(c, "display", key)
     frame("display " .. key, 380, 520, c, "panels")
   end
-  c = start(mode)
-  c.say("panels", "tab", { id = "display" })
-  click(c, "display", "page channels")
-  frame("display channels", 380, 1200, c, "panels")
+  for _, one in ipairs({ { "channels", 2900 }, { "brackets", 900, "set channels brackets ring brackets" } }) do
+    c = start(mode)
+    c.say("panels", "tab", { id = "display" })
+    for _, key in ipairs({ "page channels", "fold channels brackets", one[3] }) do
+      click(c, "display", key)
+    end
+    frame("display " .. one[1], 380, one[2], c, "panels")
+  end
   frame("second window", 380, 520, start(mode, { second = true }), "panels2")
   local look = require("fixtures").flair
   frame("card", 380, 520, card(mode, look), "panels")

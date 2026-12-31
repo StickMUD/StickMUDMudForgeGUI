@@ -8,10 +8,18 @@ import shutil
 import subprocess
 import sys
 
-SHARED = [
-    "Core_Bus", "Core_Timers", "Core_Realms", "Core_State", "Core_Looks", "Core_Display", "Parts_Things", "Panel_Room",
-    "Panel_Bag", "Panel_Effects", "Panel_Skills", "Panel_Players", "Panel_Events", "Panel_Help",
+SCRIPTS = [
+    "Core_Bus", "Core_LookData", "Core_Timers", "Core_Realms", "Core_State", "Core_Looks", "Core_Display", "Parts_Things",
+    "Panel_Room", "Panel_Bag", "Panel_Effects", "Panel_Skills", "Panel_Players", "Panel_Events", "Panel_Help",
 ]
+# What is copied, and to where. A folder is copied with all that is in it, and nothing else stays there.
+FILES = {f"src/scripts/StickMUD/{name}.lua": f"src/shared/{name}.lua" for name in SCRIPTS} | {
+    "features.json": "src/shared/features.json",
+    "src/resources/icons": "src/ui/icons",
+    "tests/display": "tests/display",
+    "tests/fixtures.lua": "tests/fixtures.lua",
+    "tests/lib/json.lua": "tests/json.lua",
+}
 
 root = pathlib.Path(__file__).resolve().parent.parent
 source = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) == 2 else sys.exit(__doc__)
@@ -21,16 +29,13 @@ def git(*args):
     return subprocess.run(["git", "-C", source, *args], check=True, capture_output=True, text=True).stdout.strip()
 
 
-scripts = source / "src/scripts/StickMUD"
-if git("status", "--porcelain", "--", str(scripts), "src/resources/icons"):
+if git("status", "--porcelain", "--", *FILES):
     sys.exit("The Mudlet GUI has changes that are not committed. Commit them first, so the copy can name its source.")
-for name in SHARED:
-    shutil.copyfile(scripts / f"{name}.lua", root / "src/shared" / f"{name}.lua")
-icons = root / "src/ui/icons"
-shutil.rmtree(icons, ignore_errors=True)
-shutil.copytree(source / "src/resources/icons", icons)
-shutil.copyfile(source / "tests/fixtures.lua", root / "tests/fixtures.lua")
-shutil.copytree(source / "tests/display", root / "tests/display", dirs_exist_ok=True)
-shutil.copyfile(source / "tests/lib/json.lua", root / "tests/json.lua")
+for path, copy in FILES.items():
+    if (source / path).is_dir():
+        shutil.rmtree(root / copy, ignore_errors=True)
+        shutil.copytree(source / path, root / copy)
+    else:
+        shutil.copyfile(source / path, root / copy)
 (root / "src/shared/SOURCE").write_text(f"StickMUDMudletGUI {git('rev-parse', 'HEAD')}\n")
-print("Copied", len(SHARED), "scripts, the icons and the fixtures.")
+print("Copied", len(SCRIPTS), "scripts, the list of features, the icons and the test data.")

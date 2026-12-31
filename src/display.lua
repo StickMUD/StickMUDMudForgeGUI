@@ -93,11 +93,10 @@ local function addGroup(blocks, tab, group)
       blocks[#blocks + 1] = { kind = "setting", key = "set " .. group.id .. " " .. item.id, name = capital(item.name),
         note = display.hidden(item) and item.hiddenDesc or item.shownDesc, picks = gagPicks(item) }
     else
-      local value = state.display[tab][item.id]
       local gag = tab == "messages" and display.gagOf(item.id)
       local key, call = edits(tab, group, item)
       blocks[#blocks + 1] = { kind = "setting", key = key, name = item.name, note = capital(item.desc), call = call,
-        look = painted(display.read(tab, value)), says = display.words(tab, value), picks = gag and gagPicks(gag) or nil }
+        look = painted(display.look(tab, item.id)), says = display.words(tab, item.id), picks = gag and gagPicks(gag) or nil }
     end
   end
 end
@@ -167,7 +166,7 @@ local function addEditor(blocks, about)
     blocks[#blocks + 1] = { kind = "hint", text = capital(about.desc) .. "." }
   end
   blocks[#blocks + 1] = { kind = "hint", text = item
-    and "Now: " .. display.words(about.tab, state.display[about.tab][item.id]) or "A change here goes to all of them." }
+    and "Now: " .. display.words(about.tab, item.id) or "A change here goes to all of them." }
   local gag = item and about.tab == "messages" and display.gagOf(item.id)
   if gag then
     blocks[#blocks + 1] = { kind = "picks", name = gag.name, picks = gagPicks(gag) }
@@ -179,7 +178,8 @@ local function addEditor(blocks, about)
     addColors(blocks, about, "line", "Line color")
   else
     blocks[#blocks + 1] = { kind = "button", call = does(display.setPlain, about),
-      text = about.tab == "styles" and "The game's own color" or "No color or effects" }
+      text = about.tab == "styles" and "The game's own color"
+        or display.channelOf(about.tab, about.items[1].id) and "The channel's own color" or "No color or effects" }
   end
 end
 
