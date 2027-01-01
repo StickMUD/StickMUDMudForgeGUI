@@ -16,7 +16,8 @@
       "panels": ["character"]
     },
     "guild-section": {
-      "is": "owed"
+      "is": "yes",
+      "tests": ["the character has the guild's level, rank, post and powers"]
     },
     "effects": {
       "is": "yes",

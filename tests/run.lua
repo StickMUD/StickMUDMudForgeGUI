@@ -872,6 +872,42 @@ test("each panel tells what the game sent for it", function()
   quiet(c)
 end)
 
+test("the character has the guild's level, rank, post and powers", function()
+  local c = scene.busy()
+  c.receive("Char.Guild.Info", fixtures["Char.Guild.Info"])
+  c.say("panels", "tab", { id = "character" })
+  local function guild()
+    local made, on = {}, false
+    for _, block in ipairs(c.last("panels", "view", "character").view.blocks) do
+      if block.kind == "heading" then
+        on = block.text == "Guild"
+      end
+      made[#made + 1] = on and block or nil
+    end
+    return made
+  end
+  local blocks = guild()
+  c.say("panels", "call", { id = blocks[1].call })
+  eq(c.sent[#c.sent], "\\score guild")
+  eq({ blocks[2].word, blocks[2].text, blocks[2].tip }, { "Guild level 22", "41.37%", "41.37% to guild level 23" })
+  assert(math.abs(blocks[2].part - 0.4137) < 1e-9)
+  eq({ blocks[3].word, blocks[3].text }, { "Rank", "Shaper of Thought" })
+  eq({ blocks[4].word, blocks[4].text }, { "Post", "Council member" })
+  eq({ blocks[5].kind, blocks[5].word, blocks[5].text, blocks[5].tip },
+    { "gauge", "Resonance", "clear", "Resonance: clear, step 6 of 10, 23% to the next" })
+  c.receive("Char.Guild.Info", { guild = "druid", level = 3, powers = { { name = "Focus", note = "moon", value = "calm" } } })
+  c.advance(0)
+  blocks = guild()
+  eq(#blocks, 3)
+  eq({ blocks[2].word, blocks[2].text }, { "Guild level 3", "" })
+  eq(blocks[2].part, nil, "a bar without a percentage")
+  eq({ blocks[3].kind, blocks[3].word, blocks[3].text }, { "fact", "Focus (moon)", "calm" })
+  c.receive("Char.Guild.Info", { guild = "", level = 0 })
+  c.advance(0)
+  eq(guild(), {})
+  quiet(c)
+end)
+
 test("a card has the clan tag, and offers Find and Invite", function()
   local c = scene.busy()
   c.say("panels", "tab", { id = "players" })

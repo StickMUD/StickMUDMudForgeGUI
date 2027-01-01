@@ -16,7 +16,7 @@ The web client on [play.stickmud.com](https://play.stickmud.com) runs the GUI fo
 | Room: who and what is here, with what can be done with each | Yes | Yes | |
 | Bag: gold, the bank and what is carried, also inside containers | Yes | Yes | |
 | Character: experience, stats, conditions, equipment and the session | Yes | Yes | |
-| Character: the guild's level, rank, post and powers | Yes | Planned | |
+| Character: the guild's level, rank, post and powers | Yes | Yes | |
 | Effects: afflictions, defenses and abilities, with their times | Yes | Yes | |
 | Skills: what is trained, and what was trained in this session | Yes | Yes | |
 | Players: who is on, with a filter | Yes | Yes | |
