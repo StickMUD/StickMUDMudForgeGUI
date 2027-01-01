@@ -227,7 +227,7 @@
     sample: (one) => el("div", { class: "preview" }, sample(one.text, one.look)),
     setting: (one) => el("div", { class: "setting" }, press(one.call, { class: "main", "data-k": one.key,
       title: one.call ? `Change ${one.name}` : null }, el("span", { class: "words" }, one.look ? sample(one.name, one.look) : el("b", null, one.name),
-      one.says && el("span", { class: "unseen" }, `: ${one.says}.`), one.note && el("span", { class: "note" }, one.note))),
+      one.says && el("span", { class: "unseen" }, `: ${one.says}.`), one.note && el("span", { class: "note", "data-v": one.key }, one.note))),
     list(one.picks)[0] && picks({ name: one.name, picks: one.picks })),
     swatches: (one) => el("div", { class: "swatches" }, ...list(one.swatches).map((swatch) => {
       const node = pick({ ...swatch, chosen: swatch.chosen === true });

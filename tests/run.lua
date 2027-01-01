@@ -1984,7 +1984,8 @@ test("a setting that is typed shows in the panel", function()
 end)
 
 test("a button for a channel sends its command, and the panel says what was pressed", function()
-  local c = scene.busy()
+  -- The tip about the map has come already, as it draws this panel once more.
+  local c = scene.busy({ saved = { settings = { webTip = true, mapTip = true } } })
   c.receive("Comm.Channel.List", { { name = "chat", caption = "Chat <b>for all</b>", command = "chat" },
     { name = "broadcast", caption = "News (listen only, always on)", command = "broadcast" },
     { name = "no good", caption = "No", command = "no" } })
@@ -2001,8 +2002,23 @@ test("a button for a channel sends its command, and the panel says what was pres
   eq(c.sent[#c.sent], "\\channel chat off")
   eq(c.echoed[#c.echoed], "> channel chat off")
   eq(options(c)[2].note, "Chat <b>for all</b>. Turned off just now")
+  -- A new drawing would have a screen reader say the button again each time.
+  local function drawings()
+    local views = 0
+    for _, message in ipairs(c.widgets.panels.messages) do
+      views = views + (message.t == "view" and 1 or 0)
+    end
+    return views
+  end
+  local before = drawings()
   c.advance(90)
-  eq(options(c)[2].note, "Chat <b>for all</b>. Turned off 1 min ago")
+  eq(c.last("panels", "values").values[options(c)[2].key], "Chat <b>for all</b>. Turned off 1 min ago")
+  eq(drawings(), before, "drawn again")
+  set(c, "page window")
+  local sent = #c.widgets.panels.messages
+  c.advance(90)
+  eq(#c.widgets.panels.messages, sent, "messages for a page without notes")
+  set(c, "page channels")
   c.disconnect()
   c.connect()
   c.receive("Comm.Channel.List", { { name = "chat", caption = "Chat", command = "chat" } })
@@ -2084,6 +2100,8 @@ test("each accent can be read where it is used, by day and by night", function()
   local css = file:read("*a")
   file:close()
   local contrast = scene.busy().world.StickMUD.color.contrast
+  assert(css:find("#tabs button[aria-selected=true]:focus-visible, .strong:focus-visible, .acts button:hover:focus-visible "
+    .. "{ outline-color: var(--accent-ink); }", 1, true), "the ring of the keyboard focus on a fill")
   for _, name in ipairs({ "fire", "water", "earth", "wind", "spirit" }) do
     local rule = assert(css:match("#app%[data%-accent=" .. name .. "%] (%b{})"), name)
     assert(rule:find("--accent: var(--" .. name .. ")", 1, true), rule)
@@ -2130,8 +2148,8 @@ test("a way to support the game puts its link in the game's window", function()
     eq(c.echoed[#c.echoed], "Support on Patreon: https://www.patreon.com/example")
     eq(c.links[1], not older and { "[Open it in your browser]", "https://www.patreon.com/example",
       { hint = "https://www.patreon.com/example" } } or nil)
-    eq(status(c), older and "Copy the address into your browser."
-      or "The link is in the game's window now. Click it there.")
+    eq(status(c), older and "Copy the address of Patreon into your browser."
+      or "The link to Patreon is in the game's window now. Click it there.")
     press(c, "back")
     press(c, "see tiers")
     eq(status(c), "", "a sentence of the visit before")
@@ -2145,6 +2163,18 @@ test("the page of the tiers goes with the connection, and Your flair is in front
   c.disconnect()
   eq(part(c, "back"), nil)
   eq(flair(c)[1].kind, "words")
+  c.connect()
+  c.receive("Char.Name", { name = "Rowena", fullname = "Rowena" })
+  c.receive("Char.Status", scene.copy(fixtures["Char.Status"], { name = "Rowena", fullname = "Rowena" }))
+  c.receive("Char.Look.Info", { id = rowena, url = address })
+  c.advance(3)
+  pass(c)
+  for _ = 1, 3 do
+    local url = c.http[#c.http].url
+    answer(c, url:find("/tiers$") and tiers or url:find("/look$") and own() or dressed)
+    c.advance(3)
+  end
+  assert(part(c, "wear"), "the same player again, and not in Your flair")
   quiet(c)
   c = trying()
   press(c, "see tiers")

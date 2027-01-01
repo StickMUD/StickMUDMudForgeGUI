@@ -301,8 +301,8 @@ local function support(link)
   if hyperlink then
     hyperlink("[Open it in your browser]", link.url, { hint = link.url })
   end
-  panel.linkSays = hyperlink and "The link is in the game's window now. Click it there."
-    or "Copy the address into your browser."
+  panel.linkSays = string.format(hyperlink and "The link to %s is in the game's window now. Click it there."
+    or "Copy the address of %s into your browser.", link.name)
 end
 
 -- What each tier adds, as the service has it.
@@ -349,6 +349,9 @@ function panel:draw()
 end
 
 function panel:view()
+  if not state.flair then
+    self.tiers, self.linkSays = nil, ""
+  end
   local notice = parts.notice(self)
   if notice then
     return { kind = "blocks", blocks = { notice } }

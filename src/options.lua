@@ -77,7 +77,7 @@ local function addRows(blocks, rows)
     for i, one in ipairs(row.picks) do
       list[i] = { key = one.id, text = one.text, name = one.tip, call = does(choices.press, row, one) }
     end
-    add(blocks, { kind = "setting", name = row.title, note = row.note, picks = list })
+    add(blocks, { kind = "setting", key = "row " .. row.id, name = row.title, note = row.note, picks = list })
   end
 end
 
@@ -107,9 +107,11 @@ end
 function panel:build()
 end
 
--- What was pressed last says how long ago that was.
+-- What was pressed last says how long ago that was. Only those words change, since a screen reader would say the button
+-- that has the focus again after each drawing.
 function panel:draw()
-  if not next(typing.chosen) then
+  local rows = self.page == "channels" and choices.channels or self.page == "sound" and choices.sounds
+  if not (rows and next(typing.chosen)) then
     timers.stop("panel.settings")
     return
   end
@@ -117,7 +119,11 @@ function panel:draw()
   timers.every("panel.settings", function()
     seconds = seconds + 1
     if seconds % 30 == 0 then
-      panels.refresh("settings")
+      local notes = {}
+      for _, row in ipairs(rows()) do
+        notes["row " .. row.id] = row.note
+      end
+      panels.values(panel, notes)
     end
   end)
 end
