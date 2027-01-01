@@ -42,8 +42,8 @@
       ]
     },
     "card-honors": {
-      "is": "owed",
-      "note": "The rows of text stay beside the icons."
+      "is": "yes",
+      "tests": ["a card has an icon for each honor, and the rows of text stay"]
     },
     "flair-looks": {
       "is": "yes",

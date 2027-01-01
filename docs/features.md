@@ -21,7 +21,7 @@ The web client on [play.stickmud.com](https://play.stickmud.com) runs the GUI fo
 | Skills: what is trained, and what was trained in this session | Yes | Yes | |
 | Players: who is on, with a filter | Yes | Yes | |
 | A player's card, with Find, Invite and a box for a tell | Yes | Yes | |
-| A player's honors as icons on the card | Yes | Planned | The rows of text stay beside the icons. |
+| A player's honors as icons on the card | Yes | Yes | |
 | The looks of supporters: hearts, words, clan tags, and all nine parts of flair in the list and on the card | Yes | Yes | |
 | A switch that keeps other players' flair still | Yes | In its own way | Nothing moves while the player's system is set to reduce motion. |
 | Your flair: try on every part of a look and wear it | Yes | Yes | |

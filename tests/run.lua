@@ -925,6 +925,38 @@ test("a card has the clan tag, and offers Find and Invite", function()
   quiet(c)
 end)
 
+test("a card has an icon for each honor, and the rows of text stay", function()
+  local c = scene.busy()
+  c.say("panels", "tab", { id = "players" })
+  c.say("panels", "call", { id = find(c.last("panels", "view", "players").view.rows, "Bob").call })
+  eq(c.last("panels", "card").card.honors, nil, "before the game has answered")
+  c.receive("Game.Players.Info", scene.copy(fixtures.flair, { name = "bob", level = 88, race = "elf", guild = "mage",
+    gender = "male", kingdom = "Tristeza", noble_title = "Baron", clan = "lantern", clan_name = "The Lanternwrights",
+    clan_leader = 1, deity = "boccob", top_rankings = { cast = 2, stealth = 6 } }))
+  c.advance(0)
+  local card = c.last("panels", "card").card
+  local facts = card.facts
+  eq(card.honors, { { icon = "noble", tip = "Baron of Tristeza" }, { icon = "clan_leader", tip = "Leads The Lanternwrights" },
+    { icon = "ranking", tip = "2nd in cast" }, { icon = "god", tip = "Follows Boccob" } })
+  -- The page draws what is worn anew when it changes, so nothing of the honors may be in it.
+  local before = c.last("panels", "card").card
+  c.receive("Game.Players.Info", scene.copy(fixtures.flair, { name = "bob", level = 88, race = "elf", guild = "mage",
+    gender = "male", deity = "boccob" }))
+  c.advance(0)
+  local after = c.last("panels", "card").card
+  eq(after.honors, { { icon = "god", tip = "Follows Boccob" } })
+  for _, one in ipairs({ before, after }) do
+    one.honors, one.facts, one.actions, one.tell = nil, nil, nil, nil
+  end
+  eq(after, before, "what is worn")
+  local words = {}
+  for _, fact in ipairs(facts) do
+    words[fact.word] = true
+  end
+  assert(words.Kingdom and words.Clan and words.Ranked and words.Follows, "the rows of text")
+  quiet(c)
+end)
+
 test("gui times puts the time before each line of the chat", function()
   local c = scene.busy()
   c.ready("chat")

@@ -75,6 +75,47 @@ local function who(player)
   return state.notSignedIn() or "No player called " .. name .. " is signed in."
 end
 
+-- Rankings at sea come as the first three, those in skills as the first five.
+local function ranks(details)
+  local words = {}
+  for _, one in ipairs(details.rankings) do
+    if one.rank <= 5 then
+      words[#words + 1] = parts.nth(one.rank) .. " in " .. one.skill
+    end
+  end
+  for _, one in ipairs(details.sailing) do
+    if one.rank and one.rank <= 5 then
+      words[#words + 1] = parts.nth(one.rank) .. " in sailing " .. one.route
+    end
+  end
+  return words
+end
+
+-- "a, b and c".
+local function together(names)
+  if #names < 2 then
+    return names[1]
+  end
+  return table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names]
+end
+
+-- What the player has earned, each an icon with its words, or nil. The rows below the icons say the same and more.
+local function honors(details)
+  local made = {}
+  local function add(icon, tip)
+    if tip then
+      made[#made + 1] = { icon = icon, tip = tip }
+    end
+  end
+  local ranked, clan = ranks(details), details.clanName or details.clan
+  add("noble", details.nobleTitle and details.kingdoms[1]
+    and details.nobleTitle .. " of " .. together(details.kingdoms) or details.nobleTitle)
+  add("clan_leader", details.clanLeader and clan and "Leads " .. clan)
+  add("ranking", ranked[1] and table.concat(ranked, ", "))
+  add("god", details.deity and "Follows " .. capital(details.deity))
+  return made[1] and made or nil
+end
+
 local function facts(details)
   local rows = {}
   local function add(word, text, command, tip)
@@ -193,7 +234,9 @@ local function draw()
   card.oldCalls, card.calls = card.calls, {}
   local made = card.top(card.name, player)
   made.who, made.actions = who(player), actions(player, own)
-  made.facts = details and not details.missing and facts(details) or {}
+  local told = details and not details.missing
+  made.honors = told and honors(details) or nil
+  made.facts = told and facts(details) or {}
   made.tell = player ~= nil and not own and card.takes(card.key) and not tellWords[card.key] or nil
   boards.send(card.board, { t = "card", card = made })
 end

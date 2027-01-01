@@ -508,7 +508,8 @@
     if (over.hidden) cardFrom = document.activeElement;
     const fresh = over.hidden || over.dataset.name !== card.name;
     over.dataset.name = card.name;
-    const actions = list(card.actions), made = [];
+    const actions = list(card.actions), honors = list(card.honors), made = [];
+    if (honors[0]) made.push(el("div", { class: "honors" }, ...honors.map((one) => el("span", { role: "img", title: one.tip, "aria-label": one.tip }, icon(one.icon)))));
     if (actions[0]) made.push(el("div", { class: "buttons" }, ...actions.map((one) => press(one.call, { class: "plain", title: one.tip }, one.text))));
     if (card.tell) {
       const input = el("input", { placeholder: `Tell ${card.name}`, "aria-label": `Tell ${card.name}`, maxlength: 1000 });
@@ -523,7 +524,7 @@
     }
     made.push(...list(card.facts).map(blocks.fact));
     // What is worn stays while it is the same, or what moves would begin anew.
-    const { actions: _, facts: __, tell: ___, ...worn } = card, known = mode + JSON.stringify(worn), sweep = card.finery && card.finery.sweep;
+    const { actions: _, facts: __, tell: ___, honors: ____, ...worn } = card, known = mode + JSON.stringify(worn), sweep = card.finery && card.finery.sweep;
     let stage = over.querySelector(".stage");
     if (fresh || stage.known !== known) {
       const old = stage;

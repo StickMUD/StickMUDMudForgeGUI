@@ -85,6 +85,8 @@ input::placeholder { color: var(--dim); opacity: 1; }
 .place { padding: 10px 12px; background: var(--raised); border-bottom: 1px solid var(--line); border-left: 4px solid var(--realm, var(--or)); }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 12px; }
 .place .chips { padding: 8px 0 0; }
+.honors { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 0; }
+.honors span { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--line); background: var(--raised); }
 .chips > * { display: flex; align-items: center; gap: 5px; padding: 3px 8px; border: 1px solid var(--line); background: var(--field); }
 
 .person { display: flex; width: 100%; align-items: center; gap: 12px; padding: 12px 12px 6px; }
