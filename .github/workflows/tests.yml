@@ -15,6 +15,14 @@ jobs:
         with:
           persist-credentials: false
 
+      # The copy of the shared scripts is compared with where it comes from, and the pictures with the tag they load from.
+      - uses: actions/checkout@v3.3.0
+        with:
+          repository: StickMUD/StickMUDMudletGUI
+          path: mudlet
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Install Lua 5.1
         run: |
           sudo apt-get update
@@ -25,3 +33,9 @@ jobs:
 
       - name: Run the tests
         run: lua5.1 tests/run.lua
+
+      - name: Run the tests of the copy check
+        run: python3 -m unittest tests/test_sync.py
+
+      - name: Check the copy of the shared scripts
+        run: python3 tools/sync.py --check mudlet

@@ -1,7 +1,8 @@
 (function () {
   "use strict";
   const icons = @ICONS@;
-  const several = @NAMES@;
+  // What the pictures of themes and scenes measure, and their colors, as in shared/Core_LookData.lua.
+  const looks = @LOOK@;
   const kind = document.getElementById("app").dataset.kind;
   const app = document.getElementById("app"), tabs = document.getElementById("tabs"), body = document.getElementById("body"),
     over = document.getElementById("over"), ask = document.getElementById("ask");
@@ -56,15 +57,13 @@
     if (!call) return el(options.tag || "div", { ...options, tag: null }, ...children);
     return el("button", { ...options, tag: null, click: () => { sendTyped(); say("call", { id: call }); } }, ...children);
   }
-  // The color of the light that goes over a name in a theme's colors.
-  const lights = { wildfire: "ink", wildwood: "water", starfall: "earth", warlord: "fire", bones: "spirit", clockwork: "spirit", harlequin: "spirit" };
   function nameOf(text, color, moves) {
-    const colors = several[color] && several[color][mode], letters = String(text).length;
+    const theme = Object.hasOwn(looks.themes, color) && looks.themes[color], colors = theme && theme.colors[mode], letters = String(text).length;
     const node = el("span", { class: moves ? "several gleam" : colors ? "several" : null }, String(text));
     const base = `linear-gradient(90deg, ${colors ? colors.join(", ") : Array(2).fill(color ? tint(color) : "var(--ink)").join(", ")})`;
     if (moves) {
       const seconds = (letters + 16) / 10;
-      node.style.setProperty("--light", `var(--${colors ? lights[color] || "or" : color === "gold" ? "ink" : "or"})`);
+      node.style.setProperty("--light", `var(--${colors ? theme.light : color === "gold" ? "ink" : "or"})`);
       node.style.setProperty("--base", base);
       // It goes on where it was when the name is drawn again.
       node.style.animationDuration = `${seconds}s`;
@@ -396,7 +395,7 @@
 
   // What is around a card. The pictures of an edge have two pixels to a point.
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  const edge = { long: 120, top: 65, bottom: 42, side: 50, corner: 40 }, sceneWide = 860, sceneHigh = 422, sweepSeconds = 2.32;
+  const { edge, scene: { width: sceneWide, height: sceneHigh }, sparks: { seconds: sweepSeconds } } = looks.sizes;
   const pieces = ["edge-top", "edge-bottom", "edge-left", "edge-right", "corner-top-left", "corner-top-right", "corner-bottom-left", "corner-bottom-right"];
   function watch(node, fn) {
     new ResizeObserver(fn).observe(node);
@@ -420,7 +419,7 @@
   // An edge that stands still. A page cannot hold a moving picture, but a canvas takes only its first one.
   function drawEdge(canvas, images, step) {
     const wide = canvas.parentNode.clientWidth, high = canvas.parentNode.clientHeight, sharp = window.devicePixelRatio || 1;
-    const { long, top, bottom, side, corner } = edge, pen = canvas.getContext("2d");
+    const { length: long, top, bottom, side, corner } = edge, pen = canvas.getContext("2d");
     canvas.width = (wide + 2 * side) * sharp;
     canvas.height = (high + top + bottom) * sharp;
     pen.scale(sharp, sharp);

@@ -16,21 +16,10 @@ for _, race in ipairs({
 end
 
 local colors = { gold = true, fire = true, water = true, earth = true, spirit = true }
--- What supporters can put around a card. An edge may end after any whole "step", in points, and a sweep goes "up" or else
--- across.
-local themes = { wildfire = { step = 12 }, riptide = { step = 20, up = true }, wildwood = { step = 20 },
-  gale = { step = 15 }, starfall = { step = 15 }, winter = { step = 15 }, warlord = { step = 15 }, bones = { step = 15 },
-  clockwork = { step = 20 }, harlequin = { step = 20 } }
+local themes, scenes = StickMUD.lookData.themes, StickMUD.lookData.scenes
 for name in pairs(themes) do
   colors[name] = true
 end
--- Which part of a scene shows of what is too high for the card, from 0 for the top to 1. Then a point of the picture,
--- how much of what moves there is left of it and below it on the card, and how far down the scene has to be in sight.
-local scenes = {
-  fire = { sight = 0.15, at = { 503, 72, 150, 40, 0 } }, water = { sight = 0.5, at = { 525, 331, 72, 18, 377 } },
-  earth = { sight = 0.1, at = { 620, 112, 6, 4, 0 } }, wind = { sight = 0.1, at = { 640, 110, 84, 24, 0 } },
-  spirit = { sight = 0.4, at = { 591, 229, 68, 14, 270 } },
-}
 
 -- ---- Pictures ---------------------------------------------------------------------------------------------------
 
@@ -74,7 +63,7 @@ function parts.finery(flair)
       sight = scene.sight, at = scene.at } or nil,
     edge = edge and { path = art .. "themes/" .. flair.edge .. "-", step = edge.step } or nil,
     crest = parts.crestPath(flair.crest),
-    sweep = moves and sweep and { path = art .. "themes/" .. flair.sweep .. "-", up = sweep.up } or nil,
+    sweep = moves and sweep and { path = art .. "themes/" .. flair.sweep .. "-", up = sweep.sweep == "up" or nil } or nil,
   }
 end
 

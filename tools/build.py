@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Builds dist/stickmud-mudforge-<version>.mfp and the Client.Package message that offers it.
 
-usage: tools/build.py [<address of the folder the game will offer the file from>]
+    tools/build.py [<address of the folder the game will offer the file from>] [--mudlet <path>] [--behind "<reason>"]
+
+With an address it is for a release. That needs a checkout of StickMUDMudletGUI, beside this one or where --mudlet says,
+and stops when the copy of the shared files is behind it. --behind goes on all the same, and wants to know why.
 """
+import argparse
 import hashlib
 import json
 import pathlib
@@ -10,6 +14,8 @@ import re
 import subprocess
 import sys
 import zipfile
+
+import sync
 
 root = pathlib.Path(__file__).resolve().parent.parent
 src, dist = root / "src", root / "dist"
@@ -27,6 +33,23 @@ def drawing(path):
     return re.sub(r">\s+<", "><", text).replace("#000", "currentColor").replace('xmlns="http://www.w3.org/2000/svg" ', "")
 
 
+def look_data():
+    """The table of shared/Core_LookData.lua, which the page needs too."""
+    script = "StickMUD = {} dofile(arg[1]) io.write(dofile(arg[2]).encode(StickMUD.lookData))"
+    made = subprocess.run(["lua5.1", "-", src / "shared/Core_LookData.lua", root / "tests/json.lua"], input=script,
+                          check=True, stdout=subprocess.PIPE, text=True)
+    return json.loads(made.stdout)
+
+
+def sizes(look):
+    """What the pictures around a card measure, as properties that page.css counts with."""
+    edge, crest, sparks = (look["sizes"][name] for name in ("edge", "crest", "sparks"))
+    made = {f"edge-{name}": edge[name] for name in ("top", "bottom", "side", "corner", "length")}
+    made |= {"crest-wide": crest["width"], "crest-high": crest["height"], "crest-line": crest["line"],
+             "sparks-wide": sparks["width"], "sparks-high": sparks["height"]}
+    return " ".join(f"--{name}: {size}px;" for name, size in made.items())
+
+
 def page():
     ui = src / "ui"
     js = (ui / "page.js").read_text()
@@ -34,8 +57,10 @@ def page():
     lua = "\n".join(path.read_text() for path in src.rglob("*.lua"))
     names |= {path.stem for path in (ui / "icons").glob("*.svg") if re.search(rf"\b{path.stem}\b", lua)}
     icons = {name: drawing(ui / "icons" / f"{name}.svg") for name in sorted(names)}
-    js = js.replace("@ICONS@", json.dumps(icons)).replace("@NAMES@", json.dumps(json.loads((ui / "names.json").read_text())))
-    css = (ui / "page.css").read_text().replace("@FONTS@", GUI_FILES + "fonts/")
+    js = js.replace("@ICONS@", json.dumps(icons))
+    look = look_data()
+    js = js.replace("@LOOK@", json.dumps(look, separators=(",", ":"), sort_keys=True))
+    css = (ui / "page.css").read_text().replace("@FONTS@", GUI_FILES + "fonts/").replace("@SIZES@", sizes(look))
     html = (ui / "page.html").read_text().replace("@CSS@", css).replace("@JS@", js)
     if "]==]" in html or js.count("</script"):
         sys.exit("The page has a text that would end it early.")
@@ -94,7 +119,25 @@ def check(files):
         subprocess.run(["luac5.1", "-p", "-"], input=text.encode(), check=True)
 
 
+def check_copy(mudlet, reason):
+    if not mudlet.is_dir():
+        sys.exit(f"There is no checkout of StickMUDMudletGUI at {mudlet}. Say with --mudlet where it is.")
+    wrong = sync.broken(mudlet)
+    late = [] if wrong else sync.behind(mudlet)
+    if wrong or late and not reason:
+        sys.exit("\n".join(["This copy of the shared files should not be released:", *wrong, *late]))
+    if late:
+        print("Released behind the Mudlet GUI, because:", reason, *late, sep="\n")
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("address", nargs="?")
+    parser.add_argument("--mudlet", type=pathlib.Path, default=root.parent / "StickMUDMudletGUI")
+    parser.add_argument("--behind", metavar="REASON")
+    args = parser.parse_args()
+    if args.address:
+        check_copy(args.mudlet.resolve(), args.behind)
     files = modules()
     files["main.lua"] = (src / "main.lua").read_text().replace("@VERSION@", version)
     check(files)
@@ -120,11 +163,12 @@ def main():
             info.compress_type = zipfile.ZIP_DEFLATED
             bundle.writestr(info, text)
     offer = {"client": "MudForge", "name": "StickMUD", "version": version,
-             "url": (sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "https://example.invalid") + "/" + path.name,
+             "url": (args.address or "https://example.invalid").rstrip("/") + "/" + path.name,
              "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "description": DESCRIPTION}
     (dist / "offer.json").write_text(json.dumps(offer, indent=2) + "\n")
     print(path, path.stat().st_size, "bytes")
     print(offer["sha256"])
 
 
-main()
+if __name__ == "__main__":
+    main()

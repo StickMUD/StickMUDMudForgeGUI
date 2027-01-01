@@ -31,7 +31,7 @@ local sections = {
   { part = "sweep", title = "Sweep across your card", called = "the sweep",
     note = "It plays when your card opens, with Movement on." },
 }
-local titles = { winter = "Deep Winter", bones = "Old Bones" }
+local themes = StickMUD.lookData.themes
 
 local function again()
   panels.refresh("flair")
@@ -59,7 +59,7 @@ local function tierName(tier)
 end
 
 local function wordOf(section, value)
-  return section.words and section.words[value] or titles[value] or capital(value)
+  return section.words and section.words[value] or themes[value] and themes[value].title or capital(value)
 end
 
 -- What the player wrote and does not wear yet, or nil.
