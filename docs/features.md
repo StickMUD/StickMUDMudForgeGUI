@@ -38,7 +38,7 @@ The web client on [play.stickmud.com](https://play.stickmud.com) runs the GUI fo
 | A banner for a special moment, such as a new level | Yes | Yes | |
 | The map in a panel, with the exits as a compass | Yes | In its own way | MudForge has a map of its own, and the panel Room has the exits. |
 | Watch: the game's videos in a panel | Yes | No | MudForge plays only the sound of a video from the game. The game sends videos only in its media test room. |
-| Buttons for channels and for each kind of sound | Yes | Planned | In a new panel Settings, with what the gui commands do. |
+| Buttons for channels and for each kind of sound | Yes | Yes | |
 | A speaker that turns all sound off and on, and shows which | Yes | In its own way | MudForge has a speaker icon of its own. A click on it mutes the game's sound. |
 | Three layouts, and panels that can go to another place or be turned off | Yes | In its own way | MudForge arranges the windows itself, and there is a second window for panels. |
 | Colors for day and for night | Yes | Yes | |

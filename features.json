@@ -136,8 +136,9 @@
       "why": "MudForge plays only the sound of a video from the game. The game sends videos only in its media test room."
     },
     "channel-and-sound-buttons": {
-      "is": "owed",
-      "note": "In a new panel Settings, with what the gui commands do."
+      "is": "yes",
+      "tests": ["a button for a channel sends its command, and the panel says what was pressed", "each kind of sound has its buttons"],
+      "panels": ["settings"]
     },
     "speaker": {
       "is": "own",
@@ -147,7 +148,6 @@
       "is": "own",
       "how": "MudForge arranges the windows itself, and there is a second window for panels.",
       "tests": ["the second window has its button only while there is one", "the panel Settings has a button for what the gui commands do"],
-      "panels": ["settings"],
       "commands": ["gui second", "gui show"]
     },
     "day-and-night": {

@@ -2,6 +2,14 @@ StickMUD.typing = StickMUD.typing or {}
 
 local typing = StickMUD.typing
 
+-- Which buttons were pressed since the player connected, for the shared script with the choices.
+typing.chosen = typing.chosen or {}
+
+StickMUD.bus.on("connected", "typing", function()
+  typing.last, typing.chosen = nil, {}
+  StickMUD.bus.emit("chosen")
+end)
+
 -- Whether a command may go to the game now. If not, the player is told why.
 function typing.mayGo()
   local why = StickMUD.state.notSignedIn()

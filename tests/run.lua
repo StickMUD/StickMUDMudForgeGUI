@@ -1981,6 +1981,63 @@ test("a setting that is typed shows in the panel", function()
   eq(option(c, "times on").chosen, true)
 end)
 
+test("a button for a channel sends its command, and the panel says what was pressed", function()
+  local c = scene.busy()
+  c.receive("Comm.Channel.List", { { name = "chat", caption = "Chat <b>for all</b>", command = "chat" },
+    { name = "broadcast", caption = "News (listen only, always on)", command = "broadcast" },
+    { name = "no good", caption = "No", command = "no" } })
+  open(c)
+  set(c, "page channels")
+  local rows = {}
+  for _, block in ipairs(options(c)) do
+    if block.kind == "setting" then
+      rows[#rows + 1] = { block.name, block.note, #(block.picks or {}) }
+    end
+  end
+  eq(rows, { { "Chat", "Chat <b>for all</b>", 2 }, { "Broadcast", "News (listen only, always on)", 0 } })
+  set(c, "chat_off")
+  eq(c.sent[#c.sent], "\\channel chat off")
+  eq(c.echoed[#c.echoed], "> channel chat off")
+  eq(options(c)[2].note, "Chat <b>for all</b>. Turned off just now")
+  c.advance(90)
+  eq(options(c)[2].note, "Chat <b>for all</b>. Turned off 1 min ago")
+  c.disconnect()
+  c.connect()
+  c.receive("Comm.Channel.List", { { name = "chat", caption = "Chat", command = "chat" } })
+  c.advance(0)
+  eq(options(c)[2].note, "Chat", "another connection knows nothing of it")
+  quiet(c)
+end)
+
+test("each kind of sound has its buttons", function()
+  local c = scene.busy()
+  open(c)
+  set(c, "page sound")
+  for key, command in pairs({ off = "media off", ambience_on = "media ambience on", combat_mute = "media mute combat",
+    world_unmute = "media unmute world", commands = "media" }) do
+    set(c, key)
+    eq(c.sent[#c.sent], "\\" .. command)
+  end
+  eq(options(c)[#options(c)].text,
+    "MudForge's speaker icon turns all sound off at once, and shows what is playing.")
+  quiet(c)
+end)
+
+test("without a player nothing is sent, and the panel claims nothing", function()
+  local c = scene.busy()
+  open(c)
+  set(c, "page sound")
+  local call, sent = option(c, "off").call, #c.sent
+  c.disconnect()
+  eq(options(c)[2], { kind = "words", text = "You can change the game's sound when you are signed in." })
+  c.say("panels", "call", { id = call })
+  eq(#c.sent, sent)
+  assert(c.echoed[#c.echoed]:find("^Not sent%. "), c.echoed[#c.echoed])
+  set(c, "page channels")
+  eq(options(c)[2], { kind = "words", text = "Your channels arrive when you sign in." })
+  quiet(c)
+end)
+
 local function decoded(path)
   local file = assert(io.open(path, "rb"))
   local text = file:read("*a")

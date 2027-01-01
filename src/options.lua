@@ -1,10 +1,13 @@
 -- The panel Settings: a button for each choice that the gui commands have too.
-local boards, panels, settings = StickMUD.boards, StickMUD.panels, StickMUD.settings
+local boards, bus, choices, panels, settings = StickMUD.boards, StickMUD.bus, StickMUD.choices, StickMUD.panels,
+  StickMUD.settings
+local state, timers, typing = StickMUD.state, StickMUD.timers, StickMUD.typing
 
-local pages = { { "window", "Window" } }
+local pages = { { "window", "Window" }, { "channels", "Channels" }, { "sound", "Sound" } }
 local smallest, largest = 11, 24
 
-local panel = { id = "settings", title = "Settings", icon = "gear", topics = { "settings" }, page = "window" }
+local panel = { id = "settings", title = "Settings", icon = "gear", page = "window",
+  topics = { "settings", "channels", "chosen" } }
 
 local function add(blocks, block)
   blocks[#blocks + 1] = block
@@ -60,12 +63,55 @@ function fill.window(blocks)
   add(blocks, { kind = "hint", text = "The game's window says how to turn it on." })
 end
 
+-- A row for each of these, with its buttons. None shows as the one now, since the game does not tell what is on.
+local function addRows(blocks, rows)
+  for _, row in ipairs(rows) do
+    local list = {}
+    for i, one in ipairs(row.picks) do
+      list[i] = { key = one.id, text = one.text, name = one.tip, call = does(choices.press, row, one) }
+    end
+    add(blocks, { kind = "setting", name = row.title, note = row.note, picks = list })
+  end
+end
+
+function fill.channels(blocks)
+  local rows = choices.channels()
+  addRows(blocks, rows)
+  if not rows[1] then
+    add(blocks, { kind = "words", text = "Your channels arrive when you sign in." })
+  end
+end
+
+function fill.sound(blocks)
+  if state.notSignedIn() then
+    add(blocks, { kind = "words", text = "You can change the game's sound when you are signed in." })
+    return
+  end
+  addRows(blocks, choices.sounds())
+  add(blocks, { kind = "button", key = "commands", text = "All the sound commands",
+    call = does(typing.choose, "media") })
+  add(blocks, { kind = "hint",
+    text = "MudForge's speaker icon turns all sound off at once, and shows what is playing." })
+end
+
 -- ---- The panel --------------------------------------------------------------------------------------------------
 
 function panel:build()
 end
 
+-- What was pressed last says how long ago that was.
 function panel:draw()
+  if not next(typing.chosen) then
+    timers.stop("panel.settings")
+    return
+  end
+  local seconds = 0
+  timers.every("panel.settings", function()
+    seconds = seconds + 1
+    if seconds % 30 == 0 then
+      panels.refresh("settings")
+    end
+  end)
 end
 
 function panel:view()
@@ -80,5 +126,14 @@ function panel:view()
   fill[self.page](blocks)
   return { kind = "blocks", blocks = blocks, at = self.page, keep = true }
 end
+
+-- The status comes with every change in a fight, and only the sign-in in it matters here.
+bus.on("status", "settings panel", function()
+  local signedIn = not state.notSignedIn()
+  if signedIn ~= panel.signedIn then
+    panel.signedIn = signedIn
+    panels.refresh("settings")
+  end
+end)
 
 panels.register(panel)
