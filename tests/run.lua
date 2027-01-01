@@ -1218,9 +1218,8 @@ test("the first line with a setting asks for the colors, and gets them once they
   eq(count(c.gmcpSent, "Char.Display.List"), 1)
   c.receive("Char.Display.Catalog", scene.display("catalog"))
   c.advance(0)
-  local lines = c.last("chat", "lines").lines
-  eq({ #lines, lines[3].paint.night.words }, { 3, "#ffd700" })
-  eq(lines[1].paint, nil, "a line without a setting")
+  local lines = c.last("chat", "paint").lines
+  eq({ #lines, lines[2].paint.night.words }, { 2, "#ffd700" }, "the line without a setting has none")
   quiet(c)
 end)
 
@@ -1271,16 +1270,56 @@ test("the pieces of a tag are the words of the line, whatever the tag", function
   quiet(c)
 end)
 
+-- What the chat's page got since it had so many messages: "lines" adds or draws, "paint" only colors.
+local function since(c, from)
+  local made = {}
+  for i = from + 1, #c.widgets.chat.messages do
+    local message = c.widgets.chat.messages[i]
+    if message.t == "lines" or message.t == "paint" then
+      made[#made + 1] = (message.fresh and "all " or "") .. message.t .. " " .. #message.lines
+    end
+  end
+  return made
+end
+
+test("the game's answer colors the lines where they stand, and the same colors again do nothing", function()
+  local c = scene.signIn()
+  c.receive("Char.Display.Values", scene.display("values"))
+  hearSet(c, "chat", "chat", "jord", "{Chat} Jord: one", { "{Chat} ", "" })
+  local from = #c.widgets.chat.messages
+  c.receive("Char.Display.Catalog", scene.display("catalog"))
+  c.receive("Char.Display.Values", scene.display("values"))
+  c.advance(0)
+  eq(since(c, from), { "paint 1" })
+  local painted, line = c.last("chat", "paint").lines[1], c.last("chat", "lines").lines[1]
+  eq({ painted.id, painted.paint.night.words, painted.pieces.before[1] }, { line.id, "#ffd700", { text = "{", sign = true } })
+  hearSet(c, "chat", "chat", "jord", "{Chat} Jord: two", { "{Chat} ", "" })
+  from = #c.widgets.chat.messages
+  c.disconnect()
+  c.connect()
+  c.receive("Char.Display.Values", scene.display("values"))
+  hearSet(c, "chat", "chat", "jord", "{Chat} Jord: three", { "{Chat} ", "" })
+  c.receive("Char.Display.Catalog", scene.display("catalog"))
+  c.receive("Char.Display.Values", scene.display("values"))
+  c.advance(0)
+  eq(since(c, from), { "lines 1", "paint 1" })
+  quiet(c)
+end)
+
 test("a new color reaches the lines that are there, and a gag draws nothing again", function()
   local c = scene.busy()
   hearSet(c, "newbie", "newbie", "tam", "[Newbie Tam] hi", { "[Newbie ", "]" })
   c.receive("Char.Display.Update", { channels = { newbie = "coral" } })
   c.advance(0)
-  local message = c.last("chat", "lines")
-  eq({ message.fresh, message.lines[#message.lines].paint.night.words }, { true, "#ff8787" })
+  local message = c.last("chat", "paint")
+  eq({ #message.lines, message.lines[1].paint.night.words }, { 1, "#ff8787" })
   c.receive("Char.Display.Update", { gags = { hitting = 1 } })
   c.advance(0)
-  assert(c.last("chat", "lines") == message, "drawn again for a gag")
+  assert(c.last("chat", "paint") == message, "drawn again for a gag")
+  c.say("chat", "tab", { id = "tells" })
+  c.say("chat", "tab", { id = "all" })
+  local lines = c.last("chat", "lines").lines
+  eq(lines[#lines].paint.night.words, "#ff8787")
   quiet(c)
 end)
 

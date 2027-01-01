@@ -23,7 +23,7 @@ local tints = { guild = "spirit", clan = "earth", party = "earth", tells = "wate
 -- The ink and the field of the page, by day and by night.
 chat.papers = { day = { ink = "#191a1d", field = "#e7e9e6" }, night = { ink = "#e9e7e0", field = "#14171c" } }
 
-local board = { name = "chat", kind = "chat" }
+local board = { name = "chat", kind = "chat", made = {} }
 local unread, lines, serial = {}, {}, 0
 
 local function exists(id)
@@ -185,6 +185,17 @@ local function piecesOf(line, made, pattern)
   return { before = before, after = {} }
 end
 
+-- Gives a line that is drawn its colors, and says whether they are new. Without any it keeps what it has.
+local function paintLine(one)
+  local paint = display.tagPaint(one.line)
+  local key = paint and table.concat({ tostring(paint.words), tostring(paint.signs), tostring(paint.pattern) }, " ")
+  if not key or key == one.key then
+    return false
+  end
+  one.key, one.made.paint, one.made.pieces = key, paintOn(paint), piecesOf(one.line, one.made, paint.pattern)
+  return true
+end
+
 -- The line as the page draws it: what comes before the name, the name, what still belongs to it, and the rest.
 local function shown(line)
   serial = serial + 1
@@ -206,11 +217,11 @@ local function shown(line)
     made.before = text:sub(1, last)
   end
   made.text = text:sub(last + 1)
-  local paint = display.tagPaint(line)
-  if paint then
-    made.paint = paintOn(paint)
-    made.pieces = piecesOf(line, made, paint.pattern)
+  board.made[#board.made + 1] = { line = line, made = made }
+  if #board.made > most then
+    table.remove(board.made, 1)
   end
+  paintLine(board.made[#board.made])
   return made
 end
 
@@ -227,11 +238,6 @@ local function drawTabs()
   boards.send(board, { t = "tabs", tabs = list, front = front() })
 end
 
--- The colors that the player gave the channels, or nil while the game has not told them or what each looks like.
-local function channelColors()
-  return state.displayCatalog and state.display and state.display.channels or nil
-end
-
 -- The game sends what its colors look like only on request, and once in a connection is enough.
 local function needColors()
   if state.game.givesSettings then
@@ -241,7 +247,7 @@ end
 
 function board.draw()
   local id, made, empty = front(), {}, nil
-  board.colors = channelColors()
+  board.made = {}
   local all = state.chat[id]
   for i = math.max(#all - most + 1, 1), #all do
     made[#made + 1] = shown(all[i])
@@ -296,11 +302,16 @@ function chat.start()
   end)
   bus.on("display", "chat", function()
     needColors()
-    -- The state puts a new table there for a new color, and keeps it for a message that is hidden. None means that the
-    -- connection has ended, and the lines keep what they have.
-    local colors = channelColors()
-    if colors and colors ~= board.colors and state.game.givesSettings then
-      board.draw()
+    -- Only what changes, and where it stands: to draw all lines again would take the player's place in them, and a screen
+    -- reader could read them again.
+    local changed = {}
+    for _, one in ipairs(board.made) do
+      if paintLine(one) then
+        changed[#changed + 1] = { id = one.made.id, paint = one.made.paint, pieces = one.made.pieces }
+      end
+    end
+    if changed[1] then
+      boards.send(board, { t = "paint", lines = changed })
     end
   end)
   -- A tab may come or go with the guild and the party.

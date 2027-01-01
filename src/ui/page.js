@@ -567,19 +567,33 @@
 
   function chatLine(one) {
     const act = (what) => () => say("line", { id: one.id, what });
-    const words = (side) => (one.paint ? list(one.pieces[side]).map((piece) => el("span", { class: piece.sign ? "sign" : piece.title ? "title" : null }, piece.text)) : [one[side]]);
     const lead = (side) => one[side] && (one.talk === side
-      ? el("button", { class: "lead", title: "Talk on this channel", click: act("talk") }, ...words(side)) : el("span", { class: "lead" }, ...words(side)));
-    const node = el("div", { class: "line" + (one.paint ? " painted" : "") }, one.time && el("span", { class: "dim" }, `${one.time} `), lead("before"),
+      ? el("button", { class: "lead", "data-side": side, title: "Talk on this channel", click: act("talk") }, one[side]) : el("span", { class: "lead", "data-side": side }, one[side]));
+    const node = el("div", { class: "line", "data-id": one.id }, one.time && el("span", { class: "dim" }, `${one.time} `), lead("before"),
       one.who && el("button", { class: "who", title: `About ${one.who}`, click: act("who") }, one.who),
       lead("after"), one.text,
       one.reply && el("button", { class: "reply", click: act("reply") }, "Reply"));
     node.style.setProperty("--t", tint(one.tint));
-    for (const [paper, colors] of Object.entries(one.paint || {})) {
+    if (one.paint) paintLine(node, one);
+    return node;
+  }
+  function paintLine(node, one) {
+    node.classList.add("painted");
+    for (const [paper, colors] of Object.entries(one.paint)) {
       node.style.setProperty(`--w-${paper}`, hexed(colors.words));
       node.style.setProperty(`--s-${paper}`, hexed(colors.signs));
     }
-    return node;
+    for (const lead of node.querySelectorAll(".lead")) {
+      const made = list(one.pieces[lead.dataset.side]).map((piece) => el("span", { class: piece.sign ? "sign" : piece.title ? "title" : null }, piece.text));
+      // With the same pieces only the color changes, and a screen reader hears nothing of that.
+      if (lead.innerHTML !== made.map((piece) => piece.outerHTML).join("")) lead.replaceChildren(...made);
+    }
+  }
+  function paintLines(message) {
+    for (const one of list(message.lines)) {
+      const node = body.querySelector(`.line[data-id="${CSS.escape(one.id)}"]`);
+      if (node) paintLine(node, one);
+    }
   }
   function drawLines(message) {
     const atEnd = body.scrollHeight - body.scrollTop - body.clientHeight < 30;
@@ -629,8 +643,8 @@
   const moment = document.getElementById("moment");
   moment.addEventListener("click", () => say("moment"));
   function drawMoment(message) {
-    if (message.speak) moment.removeAttribute("aria-hidden");
-    else moment.setAttribute("aria-hidden", "true");
+    // The end of one leaves this as it is, or the place would be new again for the next.
+    if (message.text && !message.speak) moment.setAttribute("aria-hidden", "true");
     moment.replaceChildren(...(message.text ? [icon(message.icon), el("span", null, message.text)] : []));
   }
 
@@ -648,6 +662,7 @@
     confirm: drawAsk,
     moment: drawMoment,
     lines: drawLines,
+    paint: paintLines,
     vitals: drawVitals,
   };
   mudforge.onMessage((text) => {
