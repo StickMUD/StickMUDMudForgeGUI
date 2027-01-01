@@ -39,6 +39,9 @@ window. Hide a window with its button in the bar at the bottom.
 
 `gui on` and `gui off` belong to the game: they say whether it offers a GUI at all.
 
+To give the game's own window the background of the panels, open MudForge's settings and go to **Display**,
+**Appearance**, **Terminal Colors**. Choose **Background**, and enter `#14171c` for night or `#e7e9e6` for day.
+
 ## Hearts, colors and words
 
 What players have chosen for their names and cards comes from StickMUD's supporter service, not from the game. The
