@@ -143,6 +143,24 @@ for _, mode in ipairs({ arg[1] or "night" }) do
     end
     frame("display " .. one[1], 380, one[2], c, "panels")
   end
+  for _, one in ipairs({ { "window", 640 }, { "channels", 520 }, { "sound", 640 } }) do
+    c = start(mode)
+    c.say("panels", "tab", { id = "settings" })
+    click(c, "settings", "page " .. one[1])
+    frame("settings " .. one[1], 380, one[2], c, "panels")
+  end
+  c = flair(mode, tiers, own, {})
+  click(c, "flair", "see tiers")
+  click(c, "flair", "support Patreon")
+  frame("tiers", 380, 520, c, "panels")
+  for _, accent in ipairs({ "fire", "wind", "spirit" }) do
+    c = start(mode, { accent = accent })
+    frame("accent " .. accent, 380, 520, c, "panels")
+    c = start(mode, { accent = accent })
+    c.receive("Game.Info", { event = "level" })
+    c.say("panels", "tab", { id = "character" })
+    frame("accent " .. accent .. " moment", 380, 520, c, "panels")
+  end
   frame("second window", 380, 520, start(mode, { second = true }), "panels2")
   c = start(mode)
   c.receive("Game.Info", { event = "level" })
