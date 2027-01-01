@@ -1705,7 +1705,7 @@ test("the settings stay, and wrong ones get the help", function()
   eq(again.widgets.panels2, nil)
   local before = #again.echoed
   again.type("gui text 99")
-  eq(#again.echoed, before + 10)
+  eq(#again.echoed, before + 11)
   eq(again.last("panels", "look").size, 18)
   quiet(c)
   quiet(again)
@@ -2019,7 +2019,7 @@ test("each kind of sound has its buttons", function()
     eq(c.sent[#c.sent], "\\" .. command)
   end
   eq(options(c)[#options(c)].text,
-    "MudForge's speaker icon turns all sound off at once, and shows what is playing.")
+    "MudForge's own speaker icon turns all sound off at once. What is playing is in its settings, under Audio.")
   quiet(c)
 end)
 
@@ -2036,6 +2036,66 @@ test("without a player nothing is sent, and the panel claims nothing", function(
   set(c, "page channels")
   eq(options(c)[2], { kind = "words", text = "Your channels arrive when you sign in." })
   quiet(c)
+end)
+
+test("an accent goes to every window, and gold is the one to start with", function()
+  local c = scene.busy()
+  eq(c.last("panels", "look").accent, nil)
+  open(c)
+  eq(option(c, "accent or").chosen, true)
+  set(c, "accent water")
+  eq({ c.last("panels", "look").accent, c.last("chat", "look").accent }, { "water", "water" })
+  eq(option(c, "accent water").chosen, true)
+  c.type("gui accent gold")
+  eq(c.last("panels", "look").accent, nil)
+  c.type("gui accent wind")
+  eq(c.saved.settings.accent, "wind")
+  c.type("gui accent plaid")
+  eq(c.saved.settings.accent, "wind")
+  c = scene.busy({ saved = { settings = { accent = "plaid" } } })
+  eq(c.last("panels", "look").accent, nil)
+  open(c)
+  eq(option(c, "accent or").chosen, true, "gold shows as the one")
+end)
+
+test("Auto follows the realm, and sends nothing while it stays the same", function()
+  local c = scene.busy({ saved = { settings = { accent = "auto" } } })
+  local state = c.world.StickMUD.state
+  local function walk(realm)
+    state.room.realm = realm
+    local before = #c.widgets.chat.messages
+    c.world.StickMUD.bus.emit("room")
+    c.advance(0)
+    return { c.last("chat", "look").accent or "gold", #c.widgets.chat.messages - before }
+  end
+  walk(nil)
+  eq(walk("fire"), { "fire", 1 })
+  eq(walk("fire"), { "fire", 0 })
+  eq(walk(nil), { "gold", 1 })
+  walk("earth")
+  c.type("gui accent gold")
+  eq(walk("fire"), { "gold", 0 })
+end)
+
+test("each accent can be read where it is used, by day and by night", function()
+  local file = assert(io.open("src/ui/page.css", "rb"))
+  local css = file:read("*a")
+  file:close()
+  local contrast = scene.busy().world.StickMUD.color.contrast
+  for _, name in ipairs({ "fire", "water", "earth", "wind", "spirit" }) do
+    local rule = assert(css:match("#app%[data%-accent=" .. name .. "%] (%b{})"), name)
+    assert(rule:find("--accent: var(--" .. name .. ")", 1, true), rule)
+    assert(rule:find("--accent-fill: var(--" .. name .. "-fill)", 1, true), rule)
+    local fill, ink = css:match("%-%-" .. name .. "%-fill: (#%x+)"), rule:match("%-%-accent%-ink: (#%x+)")
+    assert(contrast(fill, ink) >= 4.5, name .. " fill")
+    for _, mode in ipairs({ "day", "night" }) do
+      local block = css:match("#app%[data%-mode=" .. mode .. "%] (%b{})")
+      for _, ground in ipairs({ "field", "raised" }) do
+        assert(contrast(block:match("%-%-" .. name .. ": (#%x+)"), block:match("%-%-" .. ground .. ": (#%x+)")) >= 4.5,
+          name .. " by " .. mode .. " on " .. ground)
+      end
+    end
+  end
 end)
 
 local function decoded(path)

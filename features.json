@@ -156,8 +156,9 @@
       "commands": ["gui theme"]
     },
     "accent": {
-      "is": "owed",
-      "note": "In the new panel Settings. Gold stays the one to start with."
+      "is": "yes",
+      "tests": ["an accent goes to every window, and gold is the one to start with", "Auto follows the realm, and sends nothing while it stays the same"],
+      "commands": ["gui accent"]
     },
     "match-game": {
       "is": "own",

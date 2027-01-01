@@ -48,6 +48,13 @@ function fill.window(blocks)
   local theme, size = settings.get("theme"), settings.get("textSize")
   picks(blocks, "Day or night", { { "theme day", "Day", theme == "day", turns("theme", "day") },
     { "theme night", "Night", theme == "night", turns("theme", "night") } })
+  local accents, now = {}, settings.accent()
+  for i, one in ipairs(settings.accents) do
+    local id, name = unpack(one)
+    accents[i] = { "accent " .. id, name, id == now, turns("accent", id) }
+  end
+  picks(blocks, "Accent color", accents)
+  add(blocks, { kind = "hint", text = "Auto takes the color of the realm you are in, and gold everywhere else." })
   local sizes = picks(blocks, "Text size: " .. size, {
     { "text smaller", "Smaller", nil, turns("textSize", math.max(size - 1, smallest)) },
     { "text larger", "Larger", nil, turns("textSize", math.min(size + 1, largest)) } })
@@ -91,7 +98,8 @@ function fill.sound(blocks)
   add(blocks, { kind = "button", key = "commands", text = "All the sound commands",
     call = does(typing.choose, "media") })
   add(blocks, { kind = "hint",
-    text = "MudForge's speaker icon turns all sound off at once, and shows what is playing." })
+    text = "MudForge's own speaker icon turns all sound off at once. "
+      .. "What is playing is in its settings, under Audio." })
 end
 
 -- ---- The panel --------------------------------------------------------------------------------------------------

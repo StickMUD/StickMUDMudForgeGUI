@@ -19,15 +19,18 @@ After an update, restart MudForge, or reload the page in a browser. Until then i
 On a computer, **Panels**, **Chat** and **Vitals** in the bar at the bottom show and hide the windows, also one that you
 closed with its cross. To move the buttons or take them off, right-click the bar and choose **Customize toolbar…**.
 
-Type these in the game:
+The panel **Settings** has buttons for these choices, and for the channels and sounds. You can also type them in the
+game:
 
 | Command | Does |
 |---|---|
 | `gui theme day` or `gui theme night` | changes the colors |
+| `gui accent gold` | changes the color of tabs, headings and buttons: `gold`, `fire`, `water`, `earth`, `wind`, `spirit`, or `auto` for the color of the realm you are in |
 | `gui text 11` to `gui text 24` | changes the size of the text |
 | `gui second on` or `off` | a second window of panels |
 | `gui times on` or `off` | the time beside each line of chat |
 | `gui titles on` or `off` | the title bars of the panels and the chat |
+| `gui settings` | opens the panel **Settings** |
 | `gui colors` | opens the colors of the game's text, and which messages are hidden |
 | `gui flair` | opens your own look: colors, pictures and words |
 | `gui show` | brings the windows back |

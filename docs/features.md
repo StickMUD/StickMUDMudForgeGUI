@@ -42,7 +42,7 @@ The web client on [play.stickmud.com](https://play.stickmud.com) runs the GUI fo
 | A speaker that turns all sound off and on, and shows which | Yes | In its own way | MudForge has a speaker icon of its own. A click on it mutes the game's sound. |
 | Three layouts, and panels that can go to another place or be turned off | Yes | In its own way | MudForge arranges the windows itself, and there is a second window for panels. |
 | Colors for day and for night | Yes | Yes | |
-| An accent color in place of gold | Yes | Planned | In the new panel Settings. Gold stays the one to start with. |
+| An accent color in place of gold | Yes | Yes | |
 | The game's own window takes the interface's background | Yes | In its own way | The player sets it in MudForge's settings. The README has the two colors. |
 | A text size for each panel, in its menu | Yes | In its own way | One size for all windows, with a command. |
 | Names and roles for a screen reader on all that can be used | Yes | In its own way | The page of each window names its controls and says aloud what changed. |

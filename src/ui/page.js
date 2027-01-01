@@ -652,6 +652,7 @@
     look(message) {
       mode = message.mode === "day" ? "day" : "night";
       app.dataset.mode = mode;
+      app.dataset.accent = message.accent || "or";
       app.style.fontSize = `${Number(message.size) || 14}px`;
       app.classList.toggle("bare", message.bare === true);
     },
