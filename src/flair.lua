@@ -13,7 +13,7 @@ local howToLink = "Do you support StickMUD already? Type “link discord” in t
 local unsureSays = looks.sentences[3]
 
 -- set counts how often the field got a text that the player did not type.
--- tiers is whether the page of the tiers is open: false after its button Back, and nil before it was opened.
+-- tiers is whether the page of the tiers is open: false from its button Back to the next drawing, and nil without it.
 local panel = { id = "flair", title = "Your flair", icon = "heart",
   topics = { "flair", "tiers" }, picks = {}, open = {}, text = "", base = "", set = 0 }
 
@@ -388,7 +388,10 @@ function panel:view()
     addSection(blocks, section)
   end
   addSupport(blocks)
-  return { kind = "blocks", blocks = blocks, at = "look", keep = self.tiers == false, focus = "see tiers" }
+  -- Only the first drawing after the button Back leads to where the player was.
+  local back = self.tiers == false
+  self.tiers = nil
+  return { kind = "blocks", blocks = blocks, at = "look", keep = back or nil, focus = back and "see tiers" or nil }
 end
 
 function panel:away()

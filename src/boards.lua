@@ -297,10 +297,11 @@ function boards.follow()
   end
 end
 
--- Brings a panel to the front of the first window, also when that was closed.
-function panels.open(id)
-  show(boards.all.panels)
-  pick(boards.all.panels, id)
+-- Brings a panel to the front of this window, or else of the first one, also when that was closed.
+function panels.open(id, board)
+  board = board or boards.all.panels
+  show(board)
+  pick(board, id)
 end
 
 local function openPanels(name, front, title, place)

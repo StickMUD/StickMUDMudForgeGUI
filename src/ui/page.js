@@ -330,8 +330,8 @@
     if (held && (same || view.at) && document.activeElement === document.body) {
       const all = [...body.querySelectorAll("[data-k]")];
       const again = all.find((node) => node.dataset.k === held) || all.find((node) => node.dataset.k === view.focus)
-        // The buttons of a notice go once one of them is pressed.
-        || held.startsWith("notice ") && tabs.querySelector("[aria-selected=true]");
+        // The buttons of a notice go once one of them is pressed, and others can go as well.
+        || (held.startsWith("notice ") || view.at && document.hasFocus()) && tabs.querySelector("[aria-selected=true]");
       if (again) again.focus({ preventScroll: true });
     } else if (inside && document.activeElement === document.body && document.hasFocus()) {
       // Another panel has come, as from a button on a card.

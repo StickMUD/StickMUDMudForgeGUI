@@ -64,7 +64,7 @@ function fill.window(blocks)
   onOff(blocks, "titles", "Title bars of the windows", boards.titles)
   add(blocks, { kind = "button", key = "show", text = "Show all windows", call = does(boards.showAll) })
   add(blocks, { kind = "button", key = "open colors", text = "Colors of the game's text",
-    call = does(panels.open, "display") })
+    call = does(function() panels.open("display", boards.current) end) })
   add(blocks, { kind = "button", key = "map", text = "The map as a landscape",
     call = does(function() StickMUD.map.help() end) })
   add(blocks, { kind = "hint", text = "The game's window says how to turn it on." })
