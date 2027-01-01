@@ -130,7 +130,7 @@
   const blocks = {
     words: (one) => el("p", { class: "nothing" }, one.text),
     heading: (one) => press(one.call, { class: "heading", title: one.tip, "data-k": `heading ${one.text}` }, one.text),
-    button: (one) => el("div", { class: "chips" }, press(one.call, { class: "plain", "data-k": one.text }, one.text)),
+    button: (one) => el("div", { class: "chips" }, press(one.call, { class: "plain", "data-k": one.key || one.text }, one.text)),
     gauge,
     person: (one) => press(one.call, { class: "person" + (one.small ? " small" : ""), "data-k": `person ${one.name}` }, face(one.portrait),
       el("span", { class: "words" }, one.small ? el("b", null, one.name) : el("h2", null, one.name), el("span", { class: "note" }, one.text || ""))),
@@ -169,7 +169,7 @@
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.179 ? "#000" : "#fff";
   }
   const pick = (one) => press(one.call, { class: "pick", "aria-pressed": one.chosen === undefined ? null : String(one.chosen),
-    "aria-label": one.name, "data-k": one.key || one.name }, one.text);
+    "aria-label": one.name, "aria-disabled": one.off ? "true" : null, "data-k": one.key || one.name }, one.text);
   const picks = (one) => el("div", { class: "picks", role: "group", "aria-label": one.name }, ...list(one.picks).map(pick));
   Object.assign(blocks, {
     bar: (one) => el("div", { class: "find bar" }, ...list(one.buttons).map((button) => press(button.call,
@@ -227,7 +227,7 @@
     sample: (one) => el("div", { class: "preview" }, sample(one.text, one.look)),
     setting: (one) => el("div", { class: "setting" }, press(one.call, { class: "main", "data-k": one.key,
       title: one.call ? `Change ${one.name}` : null }, el("span", { class: "words" }, one.look ? sample(one.name, one.look) : el("b", null, one.name),
-      one.says && el("span", { class: "unseen" }, `: ${one.says}.`), one.note && el("span", { class: "note" }, one.note))),
+      one.says && el("span", { class: "unseen" }, `: ${one.says}.`), one.note && el("span", { class: "note", "data-v": one.key }, one.note))),
     list(one.picks)[0] && picks({ name: one.name, picks: one.picks })),
     swatches: (one) => el("div", { class: "swatches" }, ...list(one.swatches).map((swatch) => {
       const node = pick({ ...swatch, chosen: swatch.chosen === true });
@@ -330,8 +330,8 @@
     if (held && (same || view.at) && document.activeElement === document.body) {
       const all = [...body.querySelectorAll("[data-k]")];
       const again = all.find((node) => node.dataset.k === held) || all.find((node) => node.dataset.k === view.focus)
-        // The buttons of a notice go once one of them is pressed.
-        || held.startsWith("notice ") && tabs.querySelector("[aria-selected=true]");
+        // The buttons of a notice go once one of them is pressed, and others can go as well.
+        || (held.startsWith("notice ") || view.at && document.hasFocus()) && tabs.querySelector("[aria-selected=true]");
       if (again) again.focus({ preventScroll: true });
     } else if (inside && document.activeElement === document.body && document.hasFocus()) {
       // Another panel has come, as from a button on a card.
@@ -652,6 +652,7 @@
     look(message) {
       mode = message.mode === "day" ? "day" : "night";
       app.dataset.mode = mode;
+      app.dataset.accent = message.accent || "or";
       app.style.fontSize = `${Number(message.size) || 14}px`;
       app.classList.toggle("bare", message.bare === true);
     },

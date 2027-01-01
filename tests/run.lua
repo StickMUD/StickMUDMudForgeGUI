@@ -451,8 +451,8 @@ local function body(c)
   return require("json").decode(c.http[#c.http].body)
 end
 -- "Your flair" with this look.
-local function trying(changes)
-  local c = served()
+local function trying(changes, options)
+  local c = served(options)
   answer(c, dressed)
   c.say("panels", "tab", { id = "flair" })
   answer(c, tiers)
@@ -717,7 +717,9 @@ test("the support switch is sent at once, and somebody without support reads how
   eq({ part(c, "shown On").chosen, flair(c)[2].card.heart }, { true, true })
   c = trying({ tier = "none" })
   eq(part(c, "shown On"), nil)
-  assert(show(flair(c)):find("link discord", 1, true) and show(flair(c)):find("https://www.patreon.com/example", 1, true))
+  assert(show(flair(c)):find("link discord", 1, true))
+  press(c, "see tiers")
+  assert(show(flair(c)):find("https://www.patreon.com/example", 1, true))
 end)
 
 test("blocked words can only be removed", function()
@@ -835,7 +837,7 @@ test("every panel draws in a busy session, and with nothing", function()
   end }) do
     local c = make()
     local tabs = c.last("panels", "tabs").tabs
-    eq(#tabs, 11, "panels")
+    eq(#tabs, 12, "panels")
     for _, tab in ipairs(tabs) do
       c.say("panels", "tab", { id = tab.id })
       local view = c.last("panels", "view", tab.id)
@@ -1705,7 +1707,7 @@ test("the settings stay, and wrong ones get the help", function()
   eq(again.widgets.panels2, nil)
   local before = #again.echoed
   again.type("gui text 99")
-  eq(#again.echoed, before + 9)
+  eq(#again.echoed, before + 11)
   eq(again.last("panels", "look").size, 18)
   quiet(c)
   quiet(again)
@@ -1904,6 +1906,309 @@ test("a player whose map is graphical gets no tip, and gui map says that it is o
   c.disconnect()
   c.type("gui map")
   assert(c.echoed[#c.echoed]:find("Map Style, and choose", 1, true))
+  quiet(c)
+end)
+
+-- The blocks of the panel Settings, and what in them has a key.
+local function options(c, name)
+  return c.last(name or "panels", "view", "settings").view.blocks
+end
+local function option(c, key, name)
+  for _, block in ipairs(options(c, name)) do
+    for _, one in ipairs(block.picks or { block }) do
+      if one.key == key then
+        return one
+      end
+    end
+  end
+end
+local function open(c)
+  c.type("gui settings")
+  c.advance(0)
+end
+local function set(c, key, name)
+  c.say(name or "panels", "call", { id = assert(option(c, key, name), "nothing has the key " .. key).call })
+end
+
+test("the panel Settings has a button for what the gui commands do", function()
+  local c = scene.busy()
+  open(c)
+  eq({ option(c, "theme night").chosen, option(c, "theme day").chosen }, { true, false })
+  set(c, "theme day")
+  eq({ c.last("panels", "look").mode, option(c, "theme day").chosen }, { "day", true })
+  set(c, "text larger")
+  eq(c.last("panels", "look").size, 15)
+  set(c, "times on")
+  set(c, "titles off")
+  eq({ c.saved.settings.times, c.saved.settings.titles }, { true, false })
+  c.close("chat")
+  set(c, "show")
+  eq(c.widgets.chat.visible, true)
+  set(c, "map")
+  assert(c.echoed[#c.echoed]:find("Map Style, and choose", 1, true))
+  set(c, "open colors")
+  assert(c.last("panels", "view", "display"))
+  quiet(c)
+end)
+
+test("the text stops at its smallest and largest size", function()
+  local c = scene.busy({ saved = { settings = { textSize = 24 } } })
+  open(c)
+  eq({ option(c, "text larger").off, option(c, "text smaller").off }, { true, nil })
+  set(c, "text larger")
+  eq(c.last("panels", "look").size, 24)
+  c.type("gui text 11")
+  eq({ option(c, "text smaller").off, option(c, "text larger").off }, { true, nil })
+  set(c, "text smaller")
+  eq(c.last("panels", "look").size, 11)
+end)
+
+test("two quick clicks change the size of the text twice", function()
+  local c = scene.busy()
+  open(c)
+  for key, size in pairs({ ["text larger"] = 16, ["text smaller"] = 12 }) do
+    c.type("gui text 14")
+    c.advance(0)
+    local click = { id = option(c, key).call }
+    c.say("panels", "call", click)
+    c.say("panels", "call", click)
+    eq(c.last("panels", "look").size, size)
+  end
+end)
+
+test("the second window can be turned off from itself", function()
+  local c = scene.busy()
+  open(c)
+  set(c, "second on")
+  c.ready("panels2")
+  c.say("panels2", "tab", { id = "settings" })
+  set(c, "second off", "panels2")
+  eq(c.widgets.panels2, nil)
+  eq(option(c, "second off").chosen, true)
+  c.advance(60)
+  quiet(c)
+end)
+
+test("the colors of the game's text open in the window where their button was pressed", function()
+  local c = scene.busy({ saved = { settings = { second = true } } })
+  c.ready("panels2")
+  c.say("panels2", "tab", { id = "settings" })
+  c.advance(0)
+  set(c, "open colors", "panels2")
+  c.advance(0)
+  assert(c.last("panels2", "view", "display"), "not in the second window")
+  eq(c.last("panels", "view", "display"), nil)
+  quiet(c)
+end)
+
+test("a setting that is typed shows in the panel", function()
+  local c = scene.busy()
+  open(c)
+  c.type("gui times on")
+  eq(option(c, "times on").chosen, true)
+end)
+
+test("a button for a channel sends its command, and the panel says what was pressed", function()
+  -- The tip about the map has come already, as it draws this panel once more.
+  local c = scene.busy({ saved = { settings = { webTip = true, mapTip = true } } })
+  c.receive("Comm.Channel.List", { { name = "chat", caption = "Chat <b>for all</b>", command = "chat" },
+    { name = "broadcast", caption = "News (listen only, always on)", command = "broadcast" },
+    { name = "no good", caption = "No", command = "no" } })
+  open(c)
+  set(c, "page channels")
+  local rows = {}
+  for _, block in ipairs(options(c)) do
+    if block.kind == "setting" then
+      rows[#rows + 1] = { block.name, block.note, #(block.picks or {}) }
+    end
+  end
+  eq(rows, { { "Chat", "Chat <b>for all</b>", 2 }, { "Broadcast", "News (listen only, always on)", 0 } })
+  set(c, "chat_off")
+  eq(c.sent[#c.sent], "\\channel chat off")
+  eq(c.echoed[#c.echoed], "> channel chat off")
+  eq(options(c)[2].note, "Chat <b>for all</b>. Turned off just now")
+  -- A new drawing would have a screen reader say the button again each time.
+  local function drawings()
+    local views = 0
+    for _, message in ipairs(c.widgets.panels.messages) do
+      views = views + (message.t == "view" and 1 or 0)
+    end
+    return views
+  end
+  local before = drawings()
+  c.advance(90)
+  eq(c.last("panels", "values").values[options(c)[2].key], "Chat <b>for all</b>. Turned off 1 min ago")
+  eq(drawings(), before, "drawn again")
+  set(c, "page window")
+  local sent = #c.widgets.panels.messages
+  c.advance(90)
+  eq(#c.widgets.panels.messages, sent, "messages for a page without notes")
+  set(c, "page channels")
+  c.disconnect()
+  c.connect()
+  c.receive("Comm.Channel.List", { { name = "chat", caption = "Chat", command = "chat" } })
+  c.advance(0)
+  eq(options(c)[2].note, "Chat", "another connection knows nothing of it")
+  quiet(c)
+end)
+
+test("each kind of sound has its buttons", function()
+  local c = scene.busy()
+  open(c)
+  set(c, "page sound")
+  for key, command in pairs({ off = "media off", ambience_on = "media ambience on", combat_mute = "media mute combat",
+    world_unmute = "media unmute world", commands = "media" }) do
+    set(c, key)
+    eq(c.sent[#c.sent], "\\" .. command)
+  end
+  eq(options(c)[#options(c)].text,
+    "MudForge's own speaker icon turns all sound off at once. What is playing is in its settings, under Audio.")
+  quiet(c)
+end)
+
+test("without a player nothing is sent, and the panel claims nothing", function()
+  local c = scene.busy()
+  open(c)
+  set(c, "page sound")
+  local call, sent = option(c, "off").call, #c.sent
+  c.disconnect()
+  eq(options(c)[2], { kind = "words", text = "You can change the game's sound when you are signed in." })
+  c.say("panels", "call", { id = call })
+  eq(#c.sent, sent)
+  assert(c.echoed[#c.echoed]:find("^Not sent%. "), c.echoed[#c.echoed])
+  set(c, "page channels")
+  eq(options(c)[2], { kind = "words", text = "Your channels arrive when you sign in." })
+  quiet(c)
+end)
+
+test("an accent goes to every window, and gold is the one to start with", function()
+  local c = scene.busy()
+  eq(c.last("panels", "look").accent, nil)
+  open(c)
+  eq(option(c, "accent or").chosen, true)
+  set(c, "accent water")
+  eq({ c.last("panels", "look").accent, c.last("chat", "look").accent }, { "water", "water" })
+  eq(option(c, "accent water").chosen, true)
+  c.type("gui accent gold")
+  eq(c.last("panels", "look").accent, nil)
+  c.type("gui accent wind")
+  eq(c.saved.settings.accent, "wind")
+  c.type("gui accent plaid")
+  eq(c.saved.settings.accent, "wind")
+  c = scene.busy({ saved = { settings = { accent = "plaid" } } })
+  eq(c.last("panels", "look").accent, nil)
+  open(c)
+  eq(option(c, "accent or").chosen, true, "gold shows as the one")
+end)
+
+test("Auto follows the realm, and sends nothing while it stays the same", function()
+  local c = scene.busy({ saved = { settings = { accent = "auto" } } })
+  local state = c.world.StickMUD.state
+  local function walk(realm)
+    state.room.realm = realm
+    local before = #c.widgets.chat.messages
+    c.world.StickMUD.bus.emit("room")
+    c.advance(0)
+    return { c.last("chat", "look").accent or "gold", #c.widgets.chat.messages - before }
+  end
+  walk(nil)
+  eq(walk("fire"), { "fire", 1 })
+  eq(walk("fire"), { "fire", 0 })
+  eq(walk(nil), { "gold", 1 })
+  walk("earth")
+  c.type("gui accent gold")
+  eq(walk("fire"), { "gold", 0 })
+end)
+
+test("each accent can be read where it is used, by day and by night", function()
+  local file = assert(io.open("src/ui/page.css", "rb"))
+  local css = file:read("*a")
+  file:close()
+  local contrast = scene.busy().world.StickMUD.color.contrast
+  assert(css:find("#tabs button[aria-selected=true]:focus-visible, .strong:focus-visible, .acts button:hover:focus-visible "
+    .. "{ outline-color: var(--accent-ink); }", 1, true), "the ring of the keyboard focus on a fill")
+  for _, name in ipairs({ "fire", "water", "earth", "wind", "spirit" }) do
+    local rule = assert(css:match("#app%[data%-accent=" .. name .. "%] (%b{})"), name)
+    assert(rule:find("--accent: var(--" .. name .. ")", 1, true), rule)
+    assert(rule:find("--accent-fill: var(--" .. name .. "-fill)", 1, true), rule)
+    local fill, ink = css:match("%-%-" .. name .. "%-fill: (#%x+)"), rule:match("%-%-accent%-ink: (#%x+)")
+    assert(contrast(fill, ink) >= 4.5, name .. " fill")
+    for _, mode in ipairs({ "day", "night" }) do
+      local block = css:match("#app%[data%-mode=" .. mode .. "%] (%b{})")
+      for _, ground in ipairs({ "field", "raised" }) do
+        assert(contrast(block:match("%-%-" .. name .. ": (#%x+)"), block:match("%-%-" .. ground .. ": (#%x+)")) >= 4.5,
+          name .. " by " .. mode .. " on " .. ground)
+      end
+    end
+  end
+end)
+
+test("Your flair leads to what each tier adds, and back", function()
+  local c = trying()
+  press(c, "see tiers")
+  local rows = {}
+  for _, block in ipairs(flair(c)) do
+    if block.kind == "setting" then
+      rows[#rows + 1] = { block.name, block.note }
+    end
+  end
+  eq(rows, { { "Friend", "A 5\" heart." }, { "Patron", "A frame." } })
+  eq(flair(c)[2].text, "Thank you for supporting StickMUD. Your tier is Friend.")
+  press(c, "back")
+  assert(part(c, "wear"), "not back in Your flair")
+  local view = c.last("panels", "view", "flair").view
+  eq({ view.focus, view.keep }, { "see tiers", true }, "back to the button that led there")
+  press(c, "fold card")
+  view = c.last("panels", "view", "flair").view
+  eq({ view.focus, view.keep }, {}, "a drawing after that")
+  c = trying({ tier = "none" })
+  press(c, "see tiers")
+  assert(flair(c)[2].text:find("^StickMUD is free"), flair(c)[2].text)
+  quiet(c)
+end)
+
+test("a way to support the game puts its link in the game's window", function()
+  for _, older in ipairs({ false, true }) do
+    local c = trying(nil, { noHyperlink = older })
+    press(c, "see tiers")
+    eq(status(c), "")
+    press(c, "support https://www.patreon.com/example")
+    eq(c.echoed[#c.echoed], "Support on Patreon: https://www.patreon.com/example")
+    eq(c.links[1], not older and { "[Open it in your browser]", "https://www.patreon.com/example",
+      { hint = "https://www.patreon.com/example" } } or nil)
+    eq(status(c), older and "Copy the address of Patreon into your browser."
+      or "The link to Patreon is in the game's window now. Click it there.")
+    press(c, "back")
+    press(c, "see tiers")
+    eq(status(c), "", "a sentence of the visit before")
+    quiet(c)
+  end
+end)
+
+test("the page of the tiers goes with the connection, and Your flair is in front the next time", function()
+  local c = trying()
+  press(c, "see tiers")
+  c.disconnect()
+  eq(part(c, "back"), nil)
+  eq(flair(c)[1].kind, "words")
+  c.connect()
+  c.receive("Char.Name", { name = "Rowena", fullname = "Rowena" })
+  c.receive("Char.Status", scene.copy(fixtures["Char.Status"], { name = "Rowena", fullname = "Rowena" }))
+  c.receive("Char.Look.Info", { id = rowena, url = address })
+  c.advance(3)
+  pass(c)
+  for _ = 1, 3 do
+    local url = c.http[#c.http].url
+    answer(c, url:find("/tiers$") and tiers or url:find("/look$") and own() or dressed)
+    c.advance(3)
+  end
+  assert(part(c, "wear"), "the same player again, and not in Your flair")
+  quiet(c)
+  c = trying()
+  press(c, "see tiers")
+  c.say("panels", "tab", { id = "room" })
+  c.say("panels", "tab", { id = "flair" })
+  eq(part(c, "back"), nil)
   quiet(c)
 end)
 

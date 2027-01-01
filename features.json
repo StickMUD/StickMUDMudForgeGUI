@@ -68,8 +68,8 @@
       "commands": ["gui flair"]
     },
     "tiers-page": {
-      "is": "owed",
-      "note": "Opened from \"Your flair\", which has the links as text today."
+      "is": "yes",
+      "tests": ["Your flair leads to what each tier adds, and back", "a way to support the game puts its link in the game's window"]
     },
     "party": {
       "is": "yes",
@@ -136,8 +136,9 @@
       "why": "MudForge plays only the sound of a video from the game. The game sends videos only in its media test room."
     },
     "channel-and-sound-buttons": {
-      "is": "owed",
-      "note": "In a new panel Settings, with what the gui commands do."
+      "is": "yes",
+      "tests": ["a button for a channel sends its command, and the panel says what was pressed", "each kind of sound has its buttons"],
+      "panels": ["settings"]
     },
     "speaker": {
       "is": "own",
@@ -146,7 +147,7 @@
     "layouts": {
       "is": "own",
       "how": "MudForge arranges the windows itself, and there is a second window for panels.",
-      "tests": ["the second window has its button only while there is one"],
+      "tests": ["the second window has its button only while there is one", "the panel Settings has a button for what the gui commands do"],
       "commands": ["gui second", "gui show"]
     },
     "day-and-night": {
@@ -155,8 +156,9 @@
       "commands": ["gui theme"]
     },
     "accent": {
-      "is": "owed",
-      "note": "In the new panel Settings. Gold stays the one to start with."
+      "is": "yes",
+      "tests": ["an accent goes to every window, and gold is the one to start with", "Auto follows the realm, and sends nothing while it stays the same"],
+      "commands": ["gui accent"]
     },
     "match-game": {
       "is": "own",
@@ -198,9 +200,9 @@
     },
     "command-list": {
       "what": "A command that lists the interface's own commands",
-      "why": "In Mudlet the panel Settings has these choices.",
-      "tests": ["the settings stay, and wrong ones get the help"],
-      "commands": ["gui help"]
+      "why": "In Mudlet only the panel Settings has these choices.",
+      "tests": ["the settings stay, and wrong ones get the help", "the panel Settings has a button for what the gui commands do"],
+      "commands": ["gui help", "gui settings"]
     }
   }
 }

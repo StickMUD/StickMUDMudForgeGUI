@@ -47,8 +47,28 @@ local function bare(board)
   return board.kind ~= "vitals" and not settings.get("titles")
 end
 
+-- The accent for the page now, or nil for gold.
+local function accent()
+  local chosen = settings.accent()
+  if chosen == "auto" then
+    return state.room.realm
+  end
+  return chosen ~= "or" and chosen or nil
+end
+
 function boards.look(board)
-  return { t = "look", mode = settings.get("theme"), size = settings.get("textSize"), bare = bare(board) or nil }
+  board.accent = accent()
+  return { t = "look", mode = settings.get("theme"), size = settings.get("textSize"), bare = bare(board) or nil,
+    accent = board.accent }
+end
+
+-- Only to the windows that have another one.
+local function recolor()
+  for _, board in pairs(boards.all) do
+    if board.accent ~= accent() then
+      boards.send(board, boards.look(board))
+    end
+  end
 end
 
 -- Without its title bar MudForge would lay a strip to drag over the top of the tabs, which takes their clicks. With a
@@ -277,10 +297,11 @@ function boards.follow()
   end
 end
 
--- Brings a panel to the front of the first window, also when that was closed.
-function panels.open(id)
-  show(boards.all.panels)
-  pick(boards.all.panels, id)
+-- Brings a panel to the front of this window, or else of the first one, also when that was closed.
+function panels.open(id, board)
+  board = board or boards.all.panels
+  show(board)
+  pick(board, id)
 end
 
 local function openPanels(name, front, title, place)
@@ -321,6 +342,7 @@ function boards.start()
     end
   end
   timers.every("boards", boards.follow)
+  bus.on("room", "boards", recolor)
   bus.on("settings", "boards", function(key)
     if key == "theme" or key == "textSize" then
       for _, board in pairs(boards.all) do
@@ -330,6 +352,8 @@ function boards.start()
       for id in pairs(panels.defs) do
         panels.refresh(id)
       end
+    elseif key == "accent" then
+      recolor()
     elseif key == "second" and settings.get("second") then
       openSecond()
       -- Without a gui titles while it was away, the window keeps what the player chose for it.

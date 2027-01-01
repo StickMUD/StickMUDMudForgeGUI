@@ -6,7 +6,7 @@ local capital = state.capital
 local pages = { { "messages", "Messages" }, { "gags", "Gags" }, { "channels", "Channels" }, { "links", "Links" },
   { "styles", "Headings" } }
 
-local panel = { id = "display", title = "Colors", icon = "gear", topics = { "display" }, page = "messages",
+local panel = { id = "display", title = "Colors", icon = "palette", topics = { "display" }, page = "messages",
   open = { messages = { combat = true }, channels = { channels = true }, links = { links = true },
     styles = { styles = true }, gags = { combat = true }, edit = { color = true } } }
 
