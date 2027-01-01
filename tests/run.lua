@@ -451,8 +451,8 @@ local function body(c)
   return require("json").decode(c.http[#c.http].body)
 end
 -- "Your flair" with this look.
-local function trying(changes)
-  local c = served()
+local function trying(changes, options)
+  local c = served(options)
   answer(c, dressed)
   c.say("panels", "tab", { id = "flair" })
   answer(c, tiers)
@@ -717,7 +717,9 @@ test("the support switch is sent at once, and somebody without support reads how
   eq({ part(c, "shown On").chosen, flair(c)[2].card.heart }, { true, true })
   c = trying({ tier = "none" })
   eq(part(c, "shown On"), nil)
-  assert(show(flair(c)):find("link discord", 1, true) and show(flair(c)):find("https://www.patreon.com/example", 1, true))
+  assert(show(flair(c)):find("link discord", 1, true))
+  press(c, "see tiers")
+  assert(show(flair(c)):find("https://www.patreon.com/example", 1, true))
 end)
 
 test("blocked words can only be removed", function()
@@ -2096,6 +2098,60 @@ test("each accent can be read where it is used, by day and by night", function()
       end
     end
   end
+end)
+
+test("Your flair leads to what each tier adds, and back", function()
+  local c = trying()
+  press(c, "see tiers")
+  local rows = {}
+  for _, block in ipairs(flair(c)) do
+    if block.kind == "setting" then
+      rows[#rows + 1] = { block.name, block.note }
+    end
+  end
+  eq(rows, { { "Friend", "A 5\" heart." }, { "Patron", "A frame." } })
+  eq(flair(c)[2].text, "Thank you for supporting StickMUD. Your tier is Friend.")
+  press(c, "back")
+  assert(part(c, "wear"), "not back in Your flair")
+  local view = c.last("panels", "view", "flair").view
+  eq({ view.focus, view.keep }, { "see tiers", true }, "back to the button that led there")
+  c = trying({ tier = "none" })
+  press(c, "see tiers")
+  assert(flair(c)[2].text:find("^StickMUD is free"), flair(c)[2].text)
+  quiet(c)
+end)
+
+test("a way to support the game puts its link in the game's window", function()
+  for _, older in ipairs({ false, true }) do
+    local c = trying(nil, { noHyperlink = older })
+    press(c, "see tiers")
+    eq(status(c), "")
+    press(c, "support Patreon")
+    eq(c.echoed[#c.echoed], "Support on Patreon: https://www.patreon.com/example")
+    eq(c.links[1], not older and { "[Open it in your browser]", "https://www.patreon.com/example",
+      { hint = "https://www.patreon.com/example" } } or nil)
+    eq(status(c), older and "Copy the address into your browser."
+      or "The link is in the game's window now. Click it there.")
+    press(c, "back")
+    press(c, "see tiers")
+    eq(status(c), "", "a sentence of the visit before")
+    quiet(c)
+  end
+end)
+
+test("the page of the tiers goes with the connection, and Your flair is in front the next time", function()
+  local c = trying()
+  press(c, "see tiers")
+  c.disconnect()
+  eq(part(c, "back"), nil)
+  eq(flair(c)[1].kind, "words")
+  quiet(c)
+  c = trying()
+  press(c, "see tiers")
+  c.say("panels", "tab", { id = "room" })
+  c.say("panels", "tab", { id = "flair" })
+  eq(part(c, "back"), nil)
+  quiet(c)
 end)
 
 local function decoded(path)

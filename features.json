@@ -68,8 +68,8 @@
       "commands": ["gui flair"]
     },
     "tiers-page": {
-      "is": "owed",
-      "note": "Opened from \"Your flair\", which has the links as text today."
+      "is": "yes",
+      "tests": ["Your flair leads to what each tier adds, and back", "a way to support the game puts its link in the game's window"]
     },
     "party": {
       "is": "yes",

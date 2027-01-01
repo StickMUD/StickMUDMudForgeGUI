@@ -25,7 +25,7 @@ The web client on [play.stickmud.com](https://play.stickmud.com) runs the GUI fo
 | The looks of supporters: hearts, words, clan tags, and all nine parts of flair in the list and on the card | Yes | Yes | |
 | A switch that keeps other players' flair still | Yes | In its own way | Nothing moves while the player's system is set to reduce motion. |
 | Your flair: try on every part of a look and wear it | Yes | Yes | |
-| Support: what each tier adds, and buttons to support the game | Yes | Planned | Opened from "Your flair", which has the links as text today. |
+| Support: what each tier adds, and buttons to support the game | Yes | Yes | |
 | Party: each member's health, spell points and fatigue | Yes | Yes | |
 | Events: what runs, the leaders, and what comes next | Yes | Yes | |
 | Help: the game's help pages by category, with a filter | Yes | Yes | |

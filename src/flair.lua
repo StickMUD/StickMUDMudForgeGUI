@@ -13,6 +13,7 @@ local howToLink = "Do you support StickMUD already? Type “link discord” in t
 local unsureSays = looks.sentences[3]
 
 -- set counts how often the field got a text that the player did not type.
+-- tiers is whether the page of the tiers is open: false after its button Back, and nil before it was opened.
 local panel = { id = "flair", title = "Your flair", icon = "heart",
   topics = { "flair", "tiers" }, picks = {}, open = {}, text = "", base = "", set = 0 }
 
@@ -272,7 +273,7 @@ local function addSection(blocks, section)
 end
 
 local function addSupport(blocks)
-  local flair, sheet = state.flair, looks.tiers()
+  local flair = state.flair
   if flair.tier > 0 then
     local function switch(text, shown)
       return { text = text, chosen = flair.shown == shown, key = "shown " .. text, name = switchTitle .. ": " .. text,
@@ -290,9 +291,42 @@ local function addSupport(blocks)
   else
     blocks[#blocks + 1] = { kind = "hint", text = howToLink }
   end
-  for _, link in ipairs(sheet and sheet.links or {}) do
-    blocks[#blocks + 1] = { kind = "hint", text = "Support on " .. link.name .. ": " .. link.url }
+  blocks[#blocks + 1] = { kind = "button", key = "see tiers", text = "See what each tier adds",
+    call = does(function() panel.tiers, panel.linkSays = true, "" end) }
+end
+
+-- The guide of MudForge does not say that a page may open a website, so the link goes to the game's window.
+local function support(link)
+  echo("Support on " .. link.name .. ": " .. link.url, "#dfb250")
+  if hyperlink then
+    hyperlink("[Open it in your browser]", link.url, { hint = link.url })
   end
+  panel.linkSays = hyperlink and "The link is in the game's window now. Click it there."
+    or "Copy the address into your browser."
+end
+
+-- What each tier adds, as the service has it.
+local function tiersPage()
+  local flair, sheet, words = state.flair, looks.tiers(), StickMUD.choices.support
+  local blocks = { { kind = "bar", buttons = { { text = "Back", key = "back", name = "Back to Your flair",
+    call = does(function() panel.tiers = false end) } } } }
+  if flair.tier > 0 then
+    blocks[2] = { kind = "hint", text = string.format("Thank you for supporting StickMUD. Your tier is %s.",
+      tierName(flair.tier)) }
+  end
+  blocks[#blocks + 1] = { kind = "hint", text = words.why }
+  for _, link in ipairs(sheet and sheet.links or {}) do
+    blocks[#blocks + 1] = { kind = "button", key = "support " .. link.name, text = "Support on " .. link.name,
+      call = does(function() support(link) end) }
+    blocks[#blocks + 1] = { kind = "hint", text = link.url }
+  end
+  blocks[#blocks + 1] = { kind = "status", text = panel.linkSays }
+  blocks[#blocks + 1] = { kind = "heading", text = "What each tier adds" }
+  for _, tier in ipairs(flair.tiers) do
+    blocks[#blocks + 1] = { kind = "setting", name = tier.name, note = tier.adds }
+  end
+  blocks[#blocks + 1] = { kind = "hint", text = words.include }
+  return { kind = "blocks", blocks = blocks, at = "tiers", focus = "back" }
 end
 
 function panel:build()
@@ -331,6 +365,9 @@ function panel:view()
     return { kind = "blocks", blocks = blocks }
   end
   settle()
+  if self.tiers then
+    return tiersPage()
+  end
   local says, ready = judged()
   local touched = newWords() ~= nil or next(self.picks) ~= nil
   local player = madeUp()
@@ -348,11 +385,11 @@ function panel:view()
     addSection(blocks, section)
   end
   addSupport(blocks)
-  return { kind = "blocks", blocks = blocks }
+  return { kind = "blocks", blocks = blocks, at = "look", keep = self.tiers == false, focus = "see tiers" }
 end
 
 function panel:away()
-  self.begun = false
+  self.begun, self.tiers = false, nil
   looks.needTiers("flair", false)
   looks.heard()
 end

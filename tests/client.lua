@@ -3,7 +3,7 @@ local json = require("json")
 
 local function client(options)
   options = options or {}
-  local c = { now = 1700000000, widgets = {}, appearances = {}, sent = {}, gmcpSent = {}, echoed = {}, announced = {}, logged = {}, prompts = {},
+  local c = { now = 1700000000, widgets = {}, appearances = {}, sent = {}, gmcpSent = {}, echoed = {}, announced = {}, logged = {}, prompts = {}, links = {},
     -- Unless a test says otherwise, the player has said yes to the supporter service before.
     saved = options.saved or { settings = { webTip = true } }, session = nil, http = {} }
   local world, handlers, timers, aliases, serial = {}, {}, {}, {}, 0
@@ -85,6 +85,10 @@ local function client(options)
       c.announced[#c.announced + 1] = text
       return true
     end
+  end
+  -- Prints a link that opens in the browser. An older MudForge has none.
+  if not options.noHyperlink then
+    function world.hyperlink(text, action, opts) c.links[#c.links + 1] = { text, action, opts } end
   end
   function world.log(text, level) c.logged[#c.logged + 1] = (level or "info") .. ": " .. text end
   function world.addAlias(pattern, _, fn) aliases[#aliases + 1] = { pattern = pattern, fn = fn } end
