@@ -153,8 +153,9 @@ def check(mudlet, report):
 
 
 def copy_all(mudlet, overwrite):
-    commit, held = git(mudlet, "rev-parse", master(mudlet)), source_of(ROOT)
+    commit = git(mudlet, "rev-parse", master(mudlet))
     if not overwrite:
+        held = source_of(ROOT)
         if not on_master(mudlet, held):
             sys.exit(f"The copy here is from {held}, which is not on the Mudlet GUI's {newest(mudlet)}. Fetch there "
                      "first, or this would go back to an older version. --overwrite copies all the same.")

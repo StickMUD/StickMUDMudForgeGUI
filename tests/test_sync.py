@@ -195,6 +195,14 @@ class Check(unittest.TestCase):
         self.assertEqual(self.run_tool("sync.py", self.mudlet, "--overwrite")[0], 0)
         self.assertEqual(self.broken(), [])
 
+    def test_overwriting_works_without_a_source(self):
+        source = self.forge / "src/shared/SOURCE"
+        before = source.read_text()
+        for lose in (source.unlink, lambda: source.write_text("")):
+            lose()
+            self.assertEqual(self.run_tool("sync.py", "--overwrite", self.mudlet)[0], 0)
+            self.assertEqual(source.read_text(), before)
+
     def test_copying_takes_the_newest_master_and_not_what_is_checked_out(self):
         old = self.git("rev-parse", "HEAD")
         self.write(BUS, "-- new")
