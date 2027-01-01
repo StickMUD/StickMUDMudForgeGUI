@@ -852,6 +852,53 @@ test("every panel draws in a busy session, and with nothing", function()
   end
 end)
 
+test("each panel tells what the game sent for it", function()
+  local c = scene.busy()
+  for id, words in pairs({
+    character = { "Level 60 human druid", "40,000,000 experience to level 61", "21/24", "the Keeper of Oaks", "Hungry", "Helmet: worn" },
+    effects = { "Afflictions", "Drink an antidote.", "Abilities", "Thornward", "5m 00s", "Defenses", "Barkskin" },
+    skills = { "Ironmind", "+0.37%", "Combat", "Best: Non-existent", "Guild help" },
+    party = { "The Lanternwrights", "Leader, level 1", "Mortaltwo", "Health", "60 / 60", "Fatigue, low" },
+    events = { "Zombie Apocalypse", "1. Mortalone", "12 kills", "Solo Hunt" },
+    help = { "Communication", "Guilds", "Find a topic" },
+  }) do
+    c.say("panels", "tab", { id = id })
+    c.advance(0)
+    local shown = require("json").encode(c.last("panels", "view", id).view)
+    for _, one in ipairs(words) do
+      assert(shown:find(one, 1, true), id .. " lacks " .. one)
+    end
+  end
+  quiet(c)
+end)
+
+test("a card has the clan tag, and offers Find and Invite", function()
+  local c = scene.busy()
+  c.say("panels", "tab", { id = "players" })
+  local bob = find(c.last("panels", "view", "players").view.rows, "Bob")
+  c.say("panels", "call", { id = bob.call })
+  local card, offers = c.last("panels", "card").card, {}
+  for _, one in ipairs(card.actions) do
+    offers[one.text:match("^%a+")] = one.call
+  end
+  eq({ bob.tag, card.tag }, { "EMBER", "EMBER" })
+  for word, command in pairs({ Find = "\\where bob", Invite = "\\party invite bob" }) do
+    c.say("panels", "call", { id = assert(offers[word], "no " .. word) })
+    eq(c.sent[#c.sent], command)
+  end
+  quiet(c)
+end)
+
+test("gui times puts the time before each line of the chat", function()
+  local c = scene.busy()
+  c.ready("chat")
+  eq(c.last("chat", "lines").lines[1].time, nil)
+  c.type("gui times on")
+  c.advance(0)
+  assert(c.last("chat", "lines").lines[1].time:find("^%d%d:%d%d$"))
+  quiet(c)
+end)
+
 test("a click on a thing sends its command, and a drop asks first", function()
   local c = scene.busy()
   local view = c.last("panels", "view", "room").view
@@ -1544,6 +1591,78 @@ test("a player whose map is graphical gets no tip, and gui map says that it is o
   c.type("gui map")
   assert(c.echoed[#c.echoed]:find("Map Style, and choose", 1, true))
   quiet(c)
+end)
+
+local function decoded(path)
+  local file = assert(io.open(path, "rb"))
+  local text = file:read("*a")
+  file:close()
+  return require("json").decode(text)
+end
+
+test("every feature of the Mudlet interface has an answer, and no answer is left over", function()
+  local wanted, got = {}, {}
+  for id in pairs(decoded("src/shared/features.json")) do
+    wanted[id] = true
+  end
+  for id in pairs(decoded("features.json").answers) do
+    got[id] = true
+  end
+  eq(got, wanted)
+end)
+
+test("each answer has what it needs, and the tests it names are there", function()
+  local file, names = assert(io.open("tests/run.lua", "rb")), {}
+  for name in file:read("*a"):gmatch('\ntest%("([^"\n]*)"') do
+    names[name] = true
+  end
+  file:close()
+  local function check(id, one, must)
+    assert(one.tests and one.tests[1] or not must, id .. " names no test")
+    for _, name in ipairs(one.tests or {}) do
+      assert(names[name], id .. " names a test that is not there: " .. name)
+    end
+  end
+  local needs = { yes = {}, own = { "how" }, no = { "why" }, owed = {}, open = {} }
+  local list = decoded("features.json")
+  for id, one in pairs(list.answers) do
+    for _, key in ipairs(assert(needs[one.is], id .. " has no answer that we know")) do
+      assert(type(one[key]) == "string" and one[key] ~= "", id .. " lacks " .. key)
+    end
+    check(id, one, one.is == "yes")
+  end
+  for id, one in pairs(list.own) do
+    for _, key in ipairs({ "what", "why" }) do
+      assert(type(one[key]) == "string" and one[key] ~= "", id .. " lacks " .. key)
+    end
+    check(id, one, true)
+    eq(list.answers[id], nil, id)
+  end
+end)
+
+test("each panel and each gui command belongs to one feature", function()
+  local c = scene.busy()
+  local wanted, got = { panels = {}, commands = {} }, { panels = {}, commands = {} }
+  for _, id in ipairs(c.world.StickMUD.panels.order) do
+    wanted.panels[id] = 1
+  end
+  for _, alias in ipairs(c.aliases) do
+    local words = assert(alias.pattern:match("^%^gui %(?([%a|]+)"), alias.pattern)
+    for word in words:gmatch("%a+") do
+      wanted.commands["gui " .. word] = 1
+    end
+  end
+  local list = decoded("features.json")
+  for _, features in pairs({ list.answers, list.own }) do
+    for _, one in pairs(features) do
+      for kind, count in pairs(got) do
+        for _, name in ipairs(one[kind] or {}) do
+          count[name] = (count[name] or 0) + 1
+        end
+      end
+    end
+  end
+  eq(got, wanted)
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))

@@ -3,7 +3,7 @@
 Panels, gauges, a chat window and player cards for playing [StickMUD](https://www.stickmud.com) in
 [MudForge](https://mudforge.org). It is the sister of the
 [GUI for Mudlet](https://github.com/StickMUD/StickMUDMudletGUI) and shares its icons, colors and the scripts that read
-the game's data.
+the game's data. [What each client has](docs/features.md) lists their features side by side.
 
 ## Installing it
 
@@ -68,17 +68,41 @@ It shows only the room you are in, and only what you can see there.
 
 `src/main.lua` is the plugin, the other files in `src` are its modules, and `src/ui` is the page that draws each window.
 The files in `src/shared` come unchanged from the
-[GUI for Mudlet](https://github.com/StickMUD/StickMUDMudletGUI). Do not edit them here. To fetch them again, name the
-folder with your clone of that repository, for example:
+[GUI for Mudlet](https://github.com/StickMUD/StickMUDMudletGUI). Do not edit them here. To copy them again, fetch in your
+clone of that repository, and name its folder, for example:
 
+    git -C ../StickMUDMudletGUI fetch --all --tags
     python3 tools/sync.py ../StickMUDMudletGUI
 
-Build the package and run the tests, with Python 3 and Lua 5.1:
+It copies from `master` as it was fetched, and stops when a file was edited here.
+
+Build the package and run the tests, with Python 3 and Lua 5.1. GitHub runs them for each pull request:
 
     python3 tools/build.py
     lua5.1 tests/run.lua
+    python3 -m unittest tests/test_sync.py
+
+`python3 tools/sync.py --check ../StickMUDMudletGUI` says whether the copy in `src/shared` is still what the GUI for
+Mudlet has. GitHub runs that too. A copy that was edited here fails, and one that is only older gives a warning.
 
 `lua5.1 tools/preview.lua` writes `dist/preview.html`, which shows every window without MudForge.
+
+### How a feature reaches every client
+
+StickMUD has an interface for Mudlet, which the web client on play.stickmud.com runs too, and this one. Each uses the
+best that its client offers.
+
+1. The game and the supporter service come first. What they add must not break a client that doesn't know it.
+2. Plan for every client at once: it gets the feature, serves the same need in its own way, can't have it, or gets it
+   later. That one client can't have it is never a reason to leave it out of the others.
+3. The shared part goes into the GUI for Mudlet, with its tests and a line in its `features.json`.
+4. Copy it here in the same piece of work, also when this interface doesn't show it yet. The tests then ask for an answer
+   in `features.json` here. After that, `python3 tools/features.py` writes [the list](docs/features.md) again. An issue in
+   the GUI for Mudlet says when the copy is behind. To close it, start the workflow "Compare MudForge's copy of the
+   shared scripts" there once the copy is merged.
+5. Each client is released when it is ready.
+6. play.stickmud.com moves to the new GUI for Mudlet with a release of its own.
+7. `help flair` in the game, and other pages that name clients, change once players have the release.
 
 ## Releasing it
 
@@ -86,8 +110,10 @@ Wait until all that the version needs is live. 1.7.0 and later need version 0.3.
 file, or **Wear this** fails.
 
 1. Change `VERSION`.
-2. Build with the folder that the file will be downloaded from:
+2. Fetch the GUI for Mudlet, and build with the folder that the file will be downloaded from:
    `python3 tools/build.py https://github.com/StickMUD/StickMUDMudForgeGUI/releases/download/<version>`
+   This looks for your clone of the GUI for Mudlet beside this one, or where `--mudlet <path>` says. It stops when the
+   copy in `src/shared` is behind. For a fix that can't wait, `--behind "<reason>"` goes on.
 3. Publish `dist/stickmud-mudforge-<version>.mfp` as a release with that version as its tag, marked as a pre-release. The
    game reads the releases from GitHub every hour, and offers a pre-release only to testers.
 4. When it works for them, take the mark off. Everybody is offered it within the hour, or at once after

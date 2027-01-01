@@ -1,0 +1,199 @@
+{
+  "answers": {
+    "room": {
+      "is": "yes",
+      "tests": ["the room shows its exits, which walk"],
+      "panels": ["room"]
+    },
+    "bag": {
+      "is": "yes",
+      "tests": ["a click on a thing sends its command, and a drop asks first"],
+      "panels": ["bag"]
+    },
+    "character": {
+      "is": "yes",
+      "tests": ["each panel tells what the game sent for it"],
+      "panels": ["character"]
+    },
+    "guild-section": {
+      "is": "open",
+      "note": "Worth adding. Its data is there already."
+    },
+    "effects": {
+      "is": "yes",
+      "tests": ["each panel tells what the game sent for it"],
+      "panels": ["effects"]
+    },
+    "skills": {
+      "is": "yes",
+      "tests": ["each panel tells what the game sent for it"],
+      "panels": ["skills"]
+    },
+    "players": {
+      "is": "yes",
+      "tests": ["the players can be searched"],
+      "panels": ["players"]
+    },
+    "card": {
+      "is": "yes",
+      "tests": [
+        "a player's card shows their flair, and tells",
+        "a card has the clan tag, and offers Find and Invite"
+      ]
+    },
+    "card-honors": {
+      "is": "open",
+      "note": "The card has the same facts as rows of text."
+    },
+    "flair-looks": {
+      "is": "yes",
+      "tests": [
+        "a card has all that is around it, and what moves only with movement on",
+        "a card has the clan tag, and offers Find and Invite",
+        "the list of players shows what the service says of them",
+        "the page and the panels have the themes of the look data"
+      ]
+    },
+    "movement-switch": {
+      "is": "own",
+      "how": "Nothing moves while the player's system is set to reduce motion."
+    },
+    "your-flair": {
+      "is": "yes",
+      "tests": [
+        "what is tried on is worn with one request, and shows in the preview before",
+        "Your flair gets the tiers and the look, and shows what is free to all"
+      ],
+      "panels": ["flair"],
+      "commands": ["gui flair"]
+    },
+    "tiers-page": {
+      "is": "open",
+      "note": "\"Your flair\" has the links to support the game as text."
+    },
+    "party": {
+      "is": "yes",
+      "tests": ["each panel tells what the game sent for it"],
+      "panels": ["party"]
+    },
+    "events": {
+      "is": "yes",
+      "tests": ["each panel tells what the game sent for it"],
+      "panels": ["events"]
+    },
+    "help": {
+      "is": "yes",
+      "tests": ["each panel tells what the game sent for it"],
+      "panels": ["help"]
+    },
+    "colors": {
+      "is": "yes",
+      "tests": ["each effect and color of a message, a group, a link and a heading is one click"],
+      "panels": ["display"],
+      "commands": ["gui colors"]
+    },
+    "chat": {
+      "is": "yes",
+      "tests": [
+        "the chat splits lines, answers them, and counts what is unread",
+        "gui times puts the time before each line of the chat",
+        "only what somebody else says is unread"
+      ],
+      "commands": ["gui times"]
+    },
+    "chat-colors": {
+      "is": "open",
+      "note": "Worth adding. Most of what it needs is there already."
+    },
+    "vitals": {
+      "is": "yes",
+      "tests": ["the vitals show the enemy and the effects, and count down"]
+    },
+    "effects-row": {
+      "is": "own",
+      "how": "The effects in the window Vitals go on in the next row when one is full."
+    },
+    "phone": {
+      "is": "open",
+      "note": "Find out first how the windows look on a phone."
+    },
+    "moments": {
+      "is": "open",
+      "note": "Worth adding. The shared scripts report the moments already."
+    },
+    "map": {
+      "is": "own",
+      "how": "MudForge has a map of its own, and the panel Room has the exits.",
+      "tests": ["the room shows its exits, which walk"]
+    },
+    "videos": {
+      "is": "open",
+      "note": "Find out first what MudForge does with a video from the game."
+    },
+    "channel-and-sound-buttons": {
+      "is": "open",
+      "note": "The game's own commands do the same."
+    },
+    "speaker": {
+      "is": "open",
+      "note": "The game's own commands do the same."
+    },
+    "layouts": {
+      "is": "own",
+      "how": "MudForge arranges the windows itself, and there is a second window for panels.",
+      "tests": ["the second window has its button only while there is one"],
+      "commands": ["gui second", "gui show"]
+    },
+    "day-and-night": {
+      "is": "yes",
+      "tests": ["the settings stay, and wrong ones get the help"],
+      "commands": ["gui theme"]
+    },
+    "accent": {
+      "is": "open"
+    },
+    "match-game": {
+      "is": "open"
+    },
+    "text-size": {
+      "is": "own",
+      "how": "One size for all windows, with a command.",
+      "tests": ["the settings stay, and wrong ones get the help"],
+      "commands": ["gui text"]
+    },
+    "screen-reader": {
+      "is": "own",
+      "how": "The page of each window names its controls and says aloud what changed."
+    }
+  },
+  "own": {
+    "landscape-map": {
+      "what": "The map as a landscape that you walk through",
+      "why": "MudForge's own map does this.",
+      "tests": ["the tip about the graphical map comes once in a world, not at once"],
+      "commands": ["gui map"]
+    },
+    "toolbar-buttons": {
+      "what": "Buttons in the client's toolbar that show and hide the windows",
+      "why": "In Mudlet the panels are part of its window, with a rail of icons.",
+      "tests": ["the buttons in the toolbar show and hide the windows, and follow one that is closed another way"]
+    },
+    "title-bars": {
+      "what": "Title bars that can be turned off",
+      "why": "In Mudlet the panels are part of its window and have no title bars.",
+      "tests": ["the title bars go and come back, and the pages know"],
+      "commands": ["gui titles"]
+    },
+    "asks-before-connecting": {
+      "what": "A question before the supporter service is asked for anything",
+      "why": "MudForge itself asks the player for permission, so the interface first says what it is for.",
+      "tests": ["nothing is asked of the service before the player has read why and said yes, once in a world"]
+    },
+    "command-list": {
+      "what": "A command that lists the interface's own commands",
+      "why": "In Mudlet the panel Settings has these choices.",
+      "tests": ["the settings stay, and wrong ones get the help"],
+      "commands": ["gui help"]
+    }
+  }
+}
