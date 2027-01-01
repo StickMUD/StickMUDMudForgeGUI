@@ -20,8 +20,9 @@ local tabs = {
 
 local tints = { guild = "spirit", clan = "earth", party = "earth", tells = "water", ["local"] = "ink" }
 
--- The ink and the field of the page, by day and by night.
-chat.papers = { day = { ink = "#191a1d", field = "#e7e9e6" }, night = { ink = "#e9e7e0", field = "#14171c" } }
+-- The ink of the page by day and by night, and of its two grounds the one that is harder to read on. By night
+-- that is the one of a line under the pointer.
+chat.papers = { day = { ink = "#191a1d", field = "#e7e9e6" }, night = { ink = "#e9e7e0", field = "#1b1f26" } }
 
 local board = { name = "chat", kind = "chat", made = {} }
 local unread, lines, serial = {}, {}, 0
@@ -302,8 +303,8 @@ function chat.start()
   end)
   bus.on("display", "chat", function()
     needColors()
-    -- Only what changes, and where it stands: to draw all lines again would take the player's place in them, and a screen
-    -- reader could read them again.
+    -- Only what changes, and where it stands: to draw all lines again would take the player's place in them, and a
+    -- screen reader could read them again.
     local changed = {}
     for _, one in ipairs(board.made) do
       if paintLine(one) then

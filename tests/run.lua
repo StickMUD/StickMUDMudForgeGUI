@@ -1341,9 +1341,18 @@ test("the two papers of the chat are those of the page", function()
   local file = assert(io.open("src/ui/page.css", "rb"))
   local css = file:read("*a")
   file:close()
-  for mode, paper in pairs(scene.busy().world.StickMUD.chat.papers) do
+  local GUI = scene.busy().world.StickMUD
+  for mode, paper in pairs(GUI.chat.papers) do
     local block = css:match("#app%[data%-mode=" .. mode .. "%] (%b{})")
-    eq({ block:match("%-%-ink: (#%x+)"), block:match("%-%-field: (#%x+)") }, { paper.ink, paper.field }, mode)
+    eq(block:match("%-%-ink: (#%x+)"), paper.ink, mode)
+    -- A line under the pointer lies on the raised one.
+    for _, name in ipairs({ "field", "raised" }) do
+      local ground = block:match("%-%-" .. name .. ": (#%x+)")
+      for _, hex in ipairs({ "#ff0000", "#0000ff", "#00ff00", "#ffff00", "#ffffff", "#000000", "#808080" }) do
+        local got = GUI.color.contrast(GUI.color.readable(hex, paper.ink, paper.field), ground)
+        assert(got >= 4.5, string.format("%s by %s on %s: %.2f", hex, mode, name, got))
+      end
+    end
   end
 end)
 
@@ -1514,6 +1523,7 @@ test("a click takes the moment away, and the next one comes", function()
   local c = scene.busy()
   c.receive("Game.Info", { event = "level" })
   c.receive("Game.Info", { event = "boom" })
+  c.advance(2)
   c.say("panels", "moment")
   eq(c.last("panels", "moment").text, "Boom!")
   c.advance(2)
@@ -1549,6 +1559,15 @@ test("a moment shows in a window that is open, and is said also when none is", f
   eq(c.last("chat", "moment").text, nil, "the window that had it is told that it is over")
   eq(#c.widgets.chat.messages, before + 1)
   eq(c.announced, { "You gained a level", "Boom!" })
+  quiet(c)
+end)
+
+test("a moment doesn't go to a window whose page has not started", function()
+  local c = scene.busy({ noAnnounce = true })
+  c.type("gui second on")
+  c.close("panels")
+  c.receive("Game.Info", { event = "level" })
+  eq(c.last("chat", "moment"), { t = "moment", text = "You gained a level", icon = "level", speak = true })
   quiet(c)
 end)
 

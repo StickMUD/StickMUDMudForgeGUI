@@ -7,12 +7,12 @@ local kinds, seconds, atMost = StickMUD.momentData.kinds, StickMUD.momentData.se
 
 moments.waiting = {}
 
--- The first window on screen of those that are large enough.
+-- The first window on screen of those that are large enough. What is sent before its page has started is lost.
 local function place()
   boards.follow()
   for _, name in ipairs({ "panels", "panels2", "chat" }) do
     local board = boards.all[name]
-    if board and board.shown then
+    if board and board.shown and board.ready then
       return board
     end
   end
