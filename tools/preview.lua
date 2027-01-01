@@ -1,6 +1,6 @@
 -- lua5.1 tools/preview.lua [day] writes dist/preview.html: the windows as they look in a busy session, without MudForge.
 package.path = "tests/?.lua;" .. package.path
-local json, scene = require("json"), require("scene")
+local json, scene, fixtures = require("json"), require("scene"), require("fixtures")
 
 local function escaped(value)
   return (json.encode(value):gsub("<", "\\u003c"))
@@ -79,8 +79,8 @@ local function flair(mode, sheet, worn, folds)
 end
 
 -- The list of players has the look too, as in the game, or its sweep would be the one that plays.
-local function card(mode, look)
-  require("fixtures").flair = look
+local function card(mode, look, more)
+  fixtures.flair = look
   local c = start(mode)
   c.say("panels", "tab", { id = "players" })
   for _, row in ipairs(c.last("panels", "view", "players").view.rows) do
@@ -88,9 +88,9 @@ local function card(mode, look)
       c.say("panels", "call", { id = row.call })
     end
   end
-  c.receive("Game.Players.Info", scene.copy(look, { name = "bob", level = 88, race = "elf", guild = "mage", gender = "male",
+  c.receive("Game.Players.Info", scene.copy(scene.copy(look, more or {}), { name = "bob", level = 88, race = "elf", guild = "mage", gender = "male",
     kingdom = "Tristeza", deity = "boccob", clan = "lantern", clan_name = "The Lanternwrights", age = "41d 6h",
-    alignment = "good", top_rankings = { cast = 2 } }))
+    alignment = "good" }))
   c.advance(0)
   return c
 end
@@ -98,10 +98,14 @@ end
 for _, mode in ipairs({ arg[1] or "night" }) do
   local c = start(mode)
   frame("Vitals", 820, 72, c, "vitals")
+  c.receive("Char.Display.Update", { channels = { newbie = "bold lime", ["newbie brackets"] = "coral", party = "sky" } })
   c.receive("Comm.Channel.List", { { name = "newbie", caption = "Newbie", command = "newbie" },
     { name = "ninjakanbu", caption = "Kanbu", command = "ninjakanbu" } })
   for _, line in ipairs({
     { channel = "newbie", talker = "tam", text = "[Newbie Tam] hi", tag = { "[Newbie ", "]" } },
+    { channel = "newbie", talker = "tam", text = "[Newbie Sir Tam] hi", tag = { "[Newbie ", "]" }, setting = "newbie" },
+    { channel = "newbie", talker = "", text = "[Newbie Someone] hi", tag = { "[Newbie ", "]" }, setting = "newbie" },
+    { channel = "chat", talker = "bob", text = "{Chat} Bob: hi", tag = { "{Chat} ", "" }, setting = "chat" },
     { channel = "newbie", talker = "tam", text = "Newbie, Tam: hi", tag = { "Newbie, ", "" } },
     { channel = "ninjakanbu", talker = "rina", text = "Rina <Kanbu> hi", tag = { "", " <Kanbu>" } },
     { channel = "Party", talker = "", text = "[Party] The party is disbanded.", tag = { "[Party]", "" } },
@@ -112,6 +116,7 @@ for _, mode in ipairs({ arg[1] or "night" }) do
   frame("Chat", 380, 315, c, "chat")
   for _, id in ipairs({ "room", "bag", "character", "effects", "skills", "players", "party", "events", "help", "display" }) do
     c = start(mode)
+    c.receive("Char.Guild.Info", fixtures["Char.Guild.Info"])
     c.say("panels", "tab", { id = id })
     frame(id, 380, 520, c, "panels")
   end
@@ -139,8 +144,16 @@ for _, mode in ipairs({ arg[1] or "night" }) do
     frame("display " .. one[1], 380, one[2], c, "panels")
   end
   frame("second window", 380, 520, start(mode, { second = true }), "panels2")
-  local look = require("fixtures").flair
+  c = start(mode)
+  c.receive("Game.Info", { event = "level" })
+  frame("moment", 380, 520, c, "panels")
+  local look = fixtures.flair
   frame("card", 380, 520, card(mode, look), "panels")
+  local honors = { noble_title = "Baron", clan_leader = 1, top_rankings = { cast = 2, stealth = 6 } }
+  frame("card honors", 380, 520, card(mode, look, honors), "panels")
+  c = card(mode, look, honors)
+  c.receive("Game.Info", { event = "clover4" })
+  frame("moment over a card", 380, 520, c, "panels")
   local scenes, borders = { "fire", "water", "earth", "wind", "spirit" }, { "line", "laurel", "thorns", "flames", "stars" }
   -- The first value of an edge is "none".
   for i = 2, #looks.edge do
