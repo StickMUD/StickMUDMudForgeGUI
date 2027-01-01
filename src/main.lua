@@ -9,6 +9,8 @@ plugin = {
 loadModule("compat.lua")
 loadModule("shared/Core_Bus.lua")
 loadModule("shared/Core_LookData.lua")
+loadModule("shared/Core_Color.lua")
+loadModule("shared/Core_Moments.lua")
 loadModule("shared/Core_Timers.lua")
 loadModule("shared/Core_Realms.lua")
 loadModule("shared/Core_State.lua")

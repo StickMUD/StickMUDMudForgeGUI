@@ -567,13 +567,18 @@
 
   function chatLine(one) {
     const act = (what) => () => say("line", { id: one.id, what });
+    const words = (side) => (one.paint ? list(one.pieces[side]).map((piece) => el("span", { class: piece.sign ? "sign" : piece.title ? "title" : null }, piece.text)) : [one[side]]);
     const lead = (side) => one[side] && (one.talk === side
-      ? el("button", { class: "lead", title: "Talk on this channel", click: act("talk") }, one[side]) : el("span", { class: "lead" }, one[side]));
-    const node = el("div", { class: "line" }, one.time && el("span", { class: "dim" }, `${one.time} `), lead("before"),
+      ? el("button", { class: "lead", title: "Talk on this channel", click: act("talk") }, ...words(side)) : el("span", { class: "lead" }, ...words(side)));
+    const node = el("div", { class: "line" + (one.paint ? " painted" : "") }, one.time && el("span", { class: "dim" }, `${one.time} `), lead("before"),
       one.who && el("button", { class: "who", title: `About ${one.who}`, click: act("who") }, one.who),
       lead("after"), one.text,
       one.reply && el("button", { class: "reply", click: act("reply") }, "Reply"));
     node.style.setProperty("--t", tint(one.tint));
+    for (const [paper, colors] of Object.entries(one.paint || {})) {
+      node.style.setProperty(`--w-${paper}`, hexed(colors.words));
+      node.style.setProperty(`--s-${paper}`, hexed(colors.signs));
+    }
     return node;
   }
   function drawLines(message) {

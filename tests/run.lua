@@ -1200,6 +1200,114 @@ test("a line with a tag has its parts from the game", function()
   })
 end)
 
+-- A line on a channel whose colors the game tells.
+local function hearSet(c, setting, channel, talker, text, tag)
+  c.receive("Comm.Channel.Text", { channel = channel, talker = talker, text = text, tag = tag, setting = setting })
+  c.advance(0)
+  local lines = c.last("chat", "lines").lines
+  return lines[#lines]
+end
+
+test("the first line with a setting asks for the colors, and gets them once they are here", function()
+  local c = scene.signIn()
+  c.receive("Char.Display.Values", scene.display("values"))
+  hear(c, "chat", "jord", "{Chat} Jord: one", { "{Chat} ", "" })
+  eq(count(c.gmcpSent, "Char.Display.List"), 0)
+  eq(hearSet(c, "chat", "chat", "jord", "{Chat} Jord: two", { "{Chat} ", "" }).paint, nil)
+  hearSet(c, "chat", "chat", "jord", "{Chat} Jord: three", { "{Chat} ", "" })
+  eq(count(c.gmcpSent, "Char.Display.List"), 1)
+  c.receive("Char.Display.Catalog", scene.display("catalog"))
+  c.advance(0)
+  local lines = c.last("chat", "lines").lines
+  eq({ #lines, lines[3].paint.night.words }, { 3, "#ffd700" })
+  eq(lines[1].paint, nil, "a line without a setting")
+  quiet(c)
+end)
+
+test("the chat shows each channel in the player's colors, by day and by night", function()
+  local c = scene.busy()
+  c.receive("Char.Display.Update", { channels = { newbie = "bold lime", ["newbie brackets"] = "coral" } })
+  local line = hearSet(c, "newbie", "newbie", "tam", "[Newbie Sir Tam] hi", { "[Newbie ", "]" })
+  eq(line.paint.night, { words = "#00ff00", signs = "#ff8787" })
+  eq(line.paint.day.words, "#0f7611")
+  eq(line.pieces.before, { { text = "[", sign = true }, { text = "Newbie " }, { text = "Sir ", title = true } })
+  eq(line.pieces.after, { { text = "]", sign = true } })
+  eq({ line.before, line.who, line.after, line.text }, { "[Newbie Sir ", "Tam", "]", " hi" })
+  quiet(c)
+end)
+
+test("a title is a part of the name, and so is a talker the game does not name", function()
+  local c = scene.busy()
+  local someone = hearSet(c, "newbie", "newbie", "", "[Newbie Someone] hi", { "[Newbie ", "]" })
+  eq(someone.pieces, { before = { { text = "[", sign = true }, { text = "Newbie " }, { text = "Someone", title = true },
+    { text = "]", sign = true } }, after = {} })
+  eq({ someone.before, someone.text }, { "[Newbie Someone]", " hi" })
+  local rina = hearSet(c, "guild", "druid", "rina", "Genin Rina > Druid >> hi", { "", " > Druid >>" })
+  eq(rina.pieces, { before = { { text = "Genin ", title = true } }, after = { { text = " " }, { text = ">", sign = true },
+    { text = " Druid " }, { text = ">>", sign = true } } })
+  local notice = hearSet(c, "chat", "chat", "", "Chat Welcome!", { "Chat", "" })
+  eq(notice.pieces.before, { { text = "Chat" } })
+  quiet(c)
+end)
+
+test("the pieces of a tag are the words of the line, whatever the tag", function()
+  local c = scene.busy()
+  for _, one in ipairs({
+    { "jord", "{Chat} Jord: hi", "{Chat} ", "" }, { "tam", "[Newbie Tam] hi", "[Newbie ", "]" },
+    { "rina", "Rina <Kanbu> hi", "", " <Kanbu>" }, { "", "[Party] The party is disbanded.", "[Party]", "" },
+    { "tam", "[Newbie Someone] Tam is here", "[Newbie ", "]" }, { "tam", "Newbie, Tam: hi", "Newbie, ", "" },
+    { "", "{\195\169 x} y", "{\195\169 ", "}" }, { "", "Chat", "Chat", "" },
+  }) do
+    local line = hearSet(c, "newbie", "newbie", one[1], one[2], { one[3], one[4] })
+    local joined = {}
+    for _, side in ipairs({ "before", "after" }) do
+      joined[side] = ""
+      for _, piece in ipairs(line.pieces[side]) do
+        joined[side] = joined[side] .. piece.text
+      end
+      eq(joined[side], line[side] or "", side .. " in " .. one[2])
+    end
+  end
+  quiet(c)
+end)
+
+test("a new color reaches the lines that are there, and a gag draws nothing again", function()
+  local c = scene.busy()
+  hearSet(c, "newbie", "newbie", "tam", "[Newbie Tam] hi", { "[Newbie ", "]" })
+  c.receive("Char.Display.Update", { channels = { newbie = "coral" } })
+  c.advance(0)
+  local message = c.last("chat", "lines")
+  eq({ message.fresh, message.lines[#message.lines].paint.night.words }, { true, "#ff8787" })
+  c.receive("Char.Display.Update", { gags = { hitting = 1 } })
+  c.advance(0)
+  assert(c.last("chat", "lines") == message, "drawn again for a gag")
+  quiet(c)
+end)
+
+test("the colors of the chat stay when the connection ends", function()
+  local c = scene.busy()
+  local paint = hearSet(c, "chat", "chat", "jord", "{Chat} Jord: hi", { "{Chat} ", "" }).paint
+  assert(paint, "no colors")
+  local drawn = c.last("chat", "lines")
+  c.disconnect()
+  assert(c.last("chat", "lines") == drawn, "drawn again at the end")
+  c.say("chat", "tab", { id = "tells" })
+  c.say("chat", "tab", { id = "all" })
+  local lines = c.last("chat", "lines").lines
+  eq(lines[#lines].paint, paint)
+  quiet(c)
+end)
+
+test("the two papers of the chat are those of the page", function()
+  local file = assert(io.open("src/ui/page.css", "rb"))
+  local css = file:read("*a")
+  file:close()
+  for mode, paper in pairs(scene.busy().world.StickMUD.chat.papers) do
+    local block = css:match("#app%[data%-mode=" .. mode .. "%] (%b{})")
+    eq({ block:match("%-%-ink: (#%x+)"), block:match("%-%-field: (#%x+)") }, { paper.ink, paper.field }, mode)
+  end
+end)
+
 test("a hidden talker stays hidden, also when a tag shows where the name would be", function()
   checkLines(on("newbie", "ninjakanbu"), {
     { "newbie", "zyr", "[Newbie Someone]||| is Zyr here?", "[Newbie Someone]", { "[Newbie ", "]" } },

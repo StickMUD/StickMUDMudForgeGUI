@@ -194,6 +194,8 @@ button.person:hover { background: var(--raised); }
 .line:hover { background: var(--raised); }
 .line button { font: inherit; white-space: pre-wrap; } .line .lead { color: var(--t); } .line .who { font-weight: 700; color: var(--t); }
 .line button:hover { text-decoration: underline; }
+.painted { --w: var(--w-night); --s: var(--s-night); } #app[data-mode=day] .painted { --w: var(--w-day); --s: var(--s-day); }
+.painted .lead { color: var(--w); } .painted .sign { color: var(--s); } .painted .title, .painted .who { color: var(--ink); font-weight: 700; }
 .line .reply { position: absolute; right: 6px; top: 0; padding: 2px 8px; background: var(--raised); border: 1px solid var(--line); opacity: 0; }
 .line:hover .reply, .line .reply:focus-visible { opacity: 1; }
 @media (hover: none) { .line .reply { position: static; opacity: 1; margin-left: 8px; } }

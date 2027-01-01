@@ -102,7 +102,11 @@
       "commands": ["gui times"]
     },
     "chat-colors": {
-      "is": "owed"
+      "is": "yes",
+      "tests": [
+        "the chat shows each channel in the player's colors, by day and by night",
+        "a new color reaches the lines that are there, and a gag draws nothing again"
+      ]
     },
     "vitals": {
       "is": "yes",

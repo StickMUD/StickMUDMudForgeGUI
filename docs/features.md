@@ -31,7 +31,7 @@ The web client on [play.stickmud.com](https://play.stickmud.com) runs the GUI fo
 | Help: the game's help pages by category, with a filter | Yes | Yes | |
 | Colors: effects, colors and hiding for each message, channel, link and heading | Yes | Yes | |
 | Chat in tabs, with times, replies and a count of what is unread | Yes | Yes | |
-| Chat shows each channel in the colors that the player gave it | Yes | Planned | |
+| Chat shows each channel in the colors that the player gave it | Yes | Yes | |
 | Vitals: the character's points, the enemy, and effects that run out | Yes | Yes | |
 | More room for the effects beside the vitals: a row of their own | Yes | In its own way | The effects in the window Vitals go on in the next row when one is full. |
 | A bar with the vitals for a small screen | Yes | In its own way | On a phone, MudForge puts a strip of its own gauges above the quick actions. |
