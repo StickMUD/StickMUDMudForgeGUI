@@ -21,8 +21,9 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPTS = [
-    "Core_Bus", "Core_LookData", "Core_Timers", "Core_Realms", "Core_State", "Core_Looks", "Core_Display", "Parts_Things",
-    "Panel_Room", "Panel_Bag", "Panel_Effects", "Panel_Skills", "Panel_Players", "Panel_Events", "Panel_Help",
+    "Core_Bus", "Core_LookData", "Core_Color", "Core_Moments", "Core_Timers", "Core_Realms", "Core_State", "Core_Looks",
+    "Core_Display", "Parts_Things", "Panel_Room", "Panel_Bag", "Panel_Effects", "Panel_Skills", "Panel_Players",
+    "Panel_Events", "Panel_Help",
 ]
 # What is copied, and to where. A folder is copied with all that is in it, and nothing else stays there.
 FILES = {f"src/scripts/StickMUD/{name}.lua": f"src/shared/{name}.lua" for name in SCRIPTS} | {

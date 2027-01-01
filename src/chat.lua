@@ -3,6 +3,7 @@ StickMUD.chat = StickMUD.chat or {}
 local chat = StickMUD.chat
 local boards, bus, settings, state, typing = StickMUD.boards, StickMUD.bus, StickMUD.settings, StickMUD.state,
   StickMUD.typing
+local color, display = StickMUD.color, StickMUD.display
 
 -- How many lines a tab shows at most, and how long the game takes replies to a line.
 local most, replyTime = 200, 3600
@@ -19,7 +20,11 @@ local tabs = {
 
 local tints = { guild = "spirit", clan = "earth", party = "earth", tells = "water", ["local"] = "ink" }
 
-local board = { name = "chat", kind = "chat" }
+-- The ink of the page by day and by night, and of its two grounds the one that is harder to read on. By night
+-- that is the one of a line under the pointer.
+chat.papers = { day = { ink = "#191a1d", field = "#e7e9e6" }, night = { ink = "#e9e7e0", field = "#1b1f26" } }
+
+local board = { name = "chat", kind = "chat", made = {} }
 local unread, lines, serial = {}, {}, 0
 
 local function exists(id)
@@ -152,6 +157,46 @@ local function replyTo(line)
   end
 end
 
+-- The game's colors are made for its own window, so each is brought near enough to the ink to be read on our paper. The
+-- page has them for the day and for the night, and takes the one it needs.
+local function paintOn(paint)
+  local made = {}
+  for mode, paper in pairs(chat.papers) do
+    made[mode] = { words = color.readable(paint.words, paper.ink, paper.field),
+      signs = color.readable(paint.signs, paper.ink, paper.field) }
+  end
+  return made
+end
+
+-- The tag in pieces, as it stands around the name. The game writes a title as a part of the name, and somebody whom it
+-- does not name here as "Someone", so what the tag leaves over in front of a name is drawn as one.
+local function piecesOf(line, made, pattern)
+  local tag = line.tag
+  local before, closing = display.pieces(tag.before, pattern), display.pieces(tag.after, pattern)
+  local title = made.before:sub(#tag.before + 1, made.who and -1 or -1 - #tag.after)
+  if title ~= "" then
+    before[#before + 1] = { text = title, title = true }
+  end
+  if made.who then
+    return { before = before, after = closing }
+  end
+  for _, piece in ipairs(closing) do
+    before[#before + 1] = piece
+  end
+  return { before = before, after = {} }
+end
+
+-- Gives a line that is drawn its colors, and says whether they are new. Without any it keeps what it has.
+local function paintLine(one)
+  local paint = display.tagPaint(one.line)
+  local key = paint and table.concat({ tostring(paint.words), tostring(paint.signs), tostring(paint.pattern) }, " ")
+  if not key or key == one.key then
+    return false
+  end
+  one.key, one.made.paint, one.made.pieces = key, paintOn(paint), piecesOf(one.line, one.made, paint.pattern)
+  return true
+end
+
 -- The line as the page draws it: what comes before the name, the name, what still belongs to it, and the rest.
 local function shown(line)
   serial = serial + 1
@@ -173,6 +218,11 @@ local function shown(line)
     made.before = text:sub(1, last)
   end
   made.text = text:sub(last + 1)
+  board.made[#board.made + 1] = { line = line, made = made }
+  if #board.made > most then
+    table.remove(board.made, 1)
+  end
+  paintLine(board.made[#board.made])
   return made
 end
 
@@ -189,8 +239,16 @@ local function drawTabs()
   boards.send(board, { t = "tabs", tabs = list, front = front() })
 end
 
+-- The game sends what its colors look like only on request, and once in a connection is enough.
+local function needColors()
+  if state.game.givesSettings then
+    state.askDisplay()
+  end
+end
+
 function board.draw()
   local id, made, empty = front(), {}, nil
+  board.made = {}
   local all = state.chat[id]
   for i = math.max(#all - most + 1, 1), #all do
     made[#made + 1] = shown(all[i])
@@ -232,6 +290,7 @@ function chat.start()
   boards.open(board, "StickMUD chat", { x = math.max(size.width - 400, 0), y = 80 + math.max(math.floor(size.height * 0.45),
     260), w = 380, h = math.max(math.floor(size.height * 0.35), 200) })
   bus.on("chat", "chat", function(tab, line)
+    needColors()
     if not line then
       unread = {}
       board.draw()
@@ -240,6 +299,20 @@ function chat.start()
     elseif not isOwn(line) then
       unread[tab] = (unread[tab] or 0) + 1
       drawTabs()
+    end
+  end)
+  bus.on("display", "chat", function()
+    needColors()
+    -- Only what changes, and where it stands: to draw all lines again would take the player's place in them, and a
+    -- screen reader could read them again.
+    local changed = {}
+    for _, one in ipairs(board.made) do
+      if paintLine(one) then
+        changed[#changed + 1] = { id = one.made.id, paint = one.made.paint, pieces = one.made.pieces }
+      end
+    end
+    if changed[1] then
+      boards.send(board, { t = "paint", lines = changed })
     end
   end)
   -- A tab may come or go with the guild and the party.

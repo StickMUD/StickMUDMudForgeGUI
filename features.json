@@ -16,8 +16,8 @@
       "panels": ["character"]
     },
     "guild-section": {
-      "is": "open",
-      "note": "Worth adding. Its data is there already."
+      "is": "yes",
+      "tests": ["the character has the guild's level, rank, post and powers"]
     },
     "effects": {
       "is": "yes",
@@ -42,8 +42,8 @@
       ]
     },
     "card-honors": {
-      "is": "open",
-      "note": "The card has the same facts as rows of text."
+      "is": "yes",
+      "tests": ["a card has an icon for each honor, and the rows of text stay"]
     },
     "flair-looks": {
       "is": "yes",
@@ -68,8 +68,8 @@
       "commands": ["gui flair"]
     },
     "tiers-page": {
-      "is": "open",
-      "note": "\"Your flair\" has the links to support the game as text."
+      "is": "owed",
+      "note": "Opened from \"Your flair\", which has the links as text today."
     },
     "party": {
       "is": "yes",
@@ -102,8 +102,11 @@
       "commands": ["gui times"]
     },
     "chat-colors": {
-      "is": "open",
-      "note": "Worth adding. Most of what it needs is there already."
+      "is": "yes",
+      "tests": [
+        "the chat shows each channel in the player's colors, by day and by night",
+        "a new color reaches the lines that are there, and a gag draws nothing again"
+      ]
     },
     "vitals": {
       "is": "yes",
@@ -114,12 +117,14 @@
       "how": "The effects in the window Vitals go on in the next row when one is full."
     },
     "phone": {
-      "is": "open",
-      "note": "Find out first how the windows look on a phone."
+      "is": "own",
+      "how": "On a phone, MudForge puts a strip of its own gauges above the quick actions."
     },
     "moments": {
-      "is": "open",
-      "note": "Worth adding. The shared scripts report the moments already."
+      "is": "yes",
+      "tests": [
+        "a moment shows for three seconds, and the next one waits its turn"
+      ]
     },
     "map": {
       "is": "own",
@@ -127,16 +132,16 @@
       "tests": ["the room shows its exits, which walk"]
     },
     "videos": {
-      "is": "open",
-      "note": "Find out first what MudForge does with a video from the game."
+      "is": "no",
+      "why": "MudForge plays only the sound of a video from the game. The game sends videos only in its media test room."
     },
     "channel-and-sound-buttons": {
-      "is": "open",
-      "note": "The game's own commands do the same."
+      "is": "owed",
+      "note": "In a new panel Settings, with what the gui commands do."
     },
     "speaker": {
-      "is": "open",
-      "note": "The game's own commands do the same."
+      "is": "own",
+      "how": "MudForge has a speaker icon of its own. A click on it mutes the game's sound."
     },
     "layouts": {
       "is": "own",
@@ -150,10 +155,12 @@
       "commands": ["gui theme"]
     },
     "accent": {
-      "is": "open"
+      "is": "owed",
+      "note": "In the new panel Settings. Gold stays the one to start with."
     },
     "match-game": {
-      "is": "open"
+      "is": "own",
+      "how": "The player sets it in MudForge's settings. The README has the two colors."
     },
     "text-size": {
       "is": "own",

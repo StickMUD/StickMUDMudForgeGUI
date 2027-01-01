@@ -508,7 +508,8 @@
     if (over.hidden) cardFrom = document.activeElement;
     const fresh = over.hidden || over.dataset.name !== card.name;
     over.dataset.name = card.name;
-    const actions = list(card.actions), made = [];
+    const actions = list(card.actions), honors = list(card.honors), made = [];
+    if (honors[0]) made.push(el("div", { class: "honors" }, ...honors.map((one) => el("span", { role: "img", title: one.tip, "aria-label": one.tip }, icon(one.icon)))));
     if (actions[0]) made.push(el("div", { class: "buttons" }, ...actions.map((one) => press(one.call, { class: "plain", title: one.tip }, one.text))));
     if (card.tell) {
       const input = el("input", { placeholder: `Tell ${card.name}`, "aria-label": `Tell ${card.name}`, maxlength: 1000 });
@@ -523,7 +524,7 @@
     }
     made.push(...list(card.facts).map(blocks.fact));
     // What is worn stays while it is the same, or what moves would begin anew.
-    const { actions: _, facts: __, tell: ___, ...worn } = card, known = mode + JSON.stringify(worn), sweep = card.finery && card.finery.sweep;
+    const { actions: _, facts: __, tell: ___, honors: ____, ...worn } = card, known = mode + JSON.stringify(worn), sweep = card.finery && card.finery.sweep;
     let stage = over.querySelector(".stage");
     if (fresh || stage.known !== known) {
       const old = stage;
@@ -567,13 +568,32 @@
   function chatLine(one) {
     const act = (what) => () => say("line", { id: one.id, what });
     const lead = (side) => one[side] && (one.talk === side
-      ? el("button", { class: "lead", title: "Talk on this channel", click: act("talk") }, one[side]) : el("span", { class: "lead" }, one[side]));
-    const node = el("div", { class: "line" }, one.time && el("span", { class: "dim" }, `${one.time} `), lead("before"),
+      ? el("button", { class: "lead", "data-side": side, title: "Talk on this channel", click: act("talk") }, one[side]) : el("span", { class: "lead", "data-side": side }, one[side]));
+    const node = el("div", { class: "line", "data-id": one.id }, one.time && el("span", { class: "dim" }, `${one.time} `), lead("before"),
       one.who && el("button", { class: "who", title: `About ${one.who}`, click: act("who") }, one.who),
       lead("after"), one.text,
       one.reply && el("button", { class: "reply", click: act("reply") }, "Reply"));
     node.style.setProperty("--t", tint(one.tint));
+    if (one.paint) paintLine(node, one);
     return node;
+  }
+  function paintLine(node, one) {
+    node.classList.add("painted");
+    for (const [paper, colors] of Object.entries(one.paint)) {
+      node.style.setProperty(`--w-${paper}`, hexed(colors.words));
+      node.style.setProperty(`--s-${paper}`, hexed(colors.signs));
+    }
+    for (const lead of node.querySelectorAll(".lead")) {
+      const made = list(one.pieces[lead.dataset.side]).map((piece) => el("span", { class: piece.sign ? "sign" : piece.title ? "title" : null }, piece.text));
+      // With the same pieces only the color changes, and a screen reader hears nothing of that.
+      if (lead.innerHTML !== made.map((piece) => piece.outerHTML).join("")) lead.replaceChildren(...made);
+    }
+  }
+  function paintLines(message) {
+    for (const one of list(message.lines)) {
+      const node = body.querySelector(`.line[data-id="${CSS.escape(one.id)}"]`);
+      if (node) paintLine(node, one);
+    }
   }
   function drawLines(message) {
     const atEnd = body.scrollHeight - body.scrollTop - body.clientHeight < 30;
@@ -619,6 +639,15 @@
     body.replaceChildren(el("div", { class: "bars" }, face(message.portrait), ...bars), ...(chips[0] ? [el("div", { class: "effects" }, ...chips)] : []));
   }
 
+  // The place for it is always there, as a screen reader only tells of what changes in a place that it knows.
+  const moment = document.getElementById("moment");
+  moment.addEventListener("click", () => say("moment"));
+  function drawMoment(message) {
+    // The end of one leaves this as it is, or the place would be new again for the next.
+    if (message.text && !message.speak) moment.setAttribute("aria-hidden", "true");
+    moment.replaceChildren(...(message.text ? [icon(message.icon), el("span", null, message.text)] : []));
+  }
+
   const hear = {
     look(message) {
       mode = message.mode === "day" ? "day" : "night";
@@ -631,7 +660,9 @@
     values: (message) => values(message.values),
     card: (message) => drawCard(message.card),
     confirm: drawAsk,
+    moment: drawMoment,
     lines: drawLines,
+    paint: paintLines,
     vitals: drawVitals,
   };
   mudforge.onMessage((text) => {

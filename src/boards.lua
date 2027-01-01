@@ -84,6 +84,8 @@ local function heard(board, message)
     StickMUD.card.tell(tostring(data.text or ""))
   elseif message.event == "closeCard" then
     StickMUD.card.close()
+  elseif message.event == "moment" then
+    StickMUD.moments.close()
   elseif board.hear then
     board.hear(message.event, data)
   end

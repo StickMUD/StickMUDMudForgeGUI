@@ -3,7 +3,7 @@ local json = require("json")
 
 local function client(options)
   options = options or {}
-  local c = { now = 1700000000, widgets = {}, appearances = {}, sent = {}, gmcpSent = {}, echoed = {}, logged = {}, prompts = {},
+  local c = { now = 1700000000, widgets = {}, appearances = {}, sent = {}, gmcpSent = {}, echoed = {}, announced = {}, logged = {}, prompts = {},
     -- Unless a test says otherwise, the player has said yes to the supporter service before.
     saved = options.saved or { settings = { webTip = true } }, session = nil, http = {} }
   local world, handlers, timers, aliases, serial = {}, {}, {}, {}, 0
@@ -79,6 +79,13 @@ local function client(options)
   function world.sendDirect(text) c.sent[#c.sent + 1] = text end
   function world.focusPrompt(text) c.prompts[#c.prompts + 1] = text end
   function world.echo(text) c.echoed[#c.echoed + 1] = text end
+  -- Says a text to the player's screen reader and shows nothing. An older MudForge has none.
+  if not options.noAnnounce then
+    function world.announce(text)
+      c.announced[#c.announced + 1] = text
+      return true
+    end
+  end
   function world.log(text, level) c.logged[#c.logged + 1] = (level or "info") .. ": " .. text end
   function world.addAlias(pattern, _, fn) aliases[#aliases + 1] = { pattern = pattern, fn = fn } end
   function world.saveTable(name, value) c.saved[name] = json.decode(json.encode(value)) end

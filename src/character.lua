@@ -16,7 +16,7 @@ local titleLevel, highest = 35, 300
 local askEvery = 300
 
 local panel = { id = "character", title = "Character", icon = "character",
-  topics = { "status", "stats", "vitals", "player" } }
+  topics = { "status", "stats", "vitals", "player", "guild" } }
 
 -- 1202 as "1,202".
 local function grouped(number)
@@ -134,6 +134,35 @@ local function addStats(blocks)
   end
 end
 
+-- The guild's level, and what the guild itself gives. A game that does not tell of it shows no section.
+local function addGuild(blocks, guild)
+  if not guild then
+    return
+  end
+  blocks[#blocks + 1] = { kind = "heading", text = "Guild", tip = "See more about it", call = press("score guild") }
+  if guild.level then
+    local percent = guild.percent and string.format("%.2f%%", guild.percent)
+    blocks[#blocks + 1] = { kind = "gauge", word = "Guild level " .. guild.level, text = percent or "", color = "or",
+      part = percent and guild.percent / 100, tip = percent and percent .. " to guild level " .. guild.level + 1 }
+  end
+  if guild.rank then
+    blocks[#blocks + 1] = { kind = "fact", word = "Rank", text = guild.rank }
+  end
+  if guild.post then
+    blocks[#blocks + 1] = { kind = "fact", word = "Post", text = guild.post }
+  end
+  for _, power in ipairs(guild.powers) do
+    local name = power.note and power.name .. " (" .. power.note .. ")" or power.name
+    if power.share then
+      blocks[#blocks + 1] = { kind = "gauge", word = name, text = power.value, part = power.share, color = "or",
+        tip = string.format("%s: %s, step %d of %d", name, power.value, power.step, power.steps)
+          .. (power.percent and string.format(", %d%% to the next", power.percent) or "") }
+    else
+      blocks[#blocks + 1] = { kind = "fact", word = name, text = power.value }
+    end
+  end
+end
+
 local function addEquipment(blocks, status)
   local tiles = {}
   for _, slot in ipairs(slots) do
@@ -180,6 +209,7 @@ function panel:view()
   end
   addStats(blocks)
   addFacts(blocks, status)
+  addGuild(blocks, state.guild)
   if status.conditions[1] then
     local chips = {}
     for _, condition in ipairs(status.conditions) do

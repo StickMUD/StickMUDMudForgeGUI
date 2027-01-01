@@ -872,6 +872,42 @@ test("each panel tells what the game sent for it", function()
   quiet(c)
 end)
 
+test("the character has the guild's level, rank, post and powers", function()
+  local c = scene.busy()
+  c.receive("Char.Guild.Info", fixtures["Char.Guild.Info"])
+  c.say("panels", "tab", { id = "character" })
+  local function guild()
+    local made, on = {}, false
+    for _, block in ipairs(c.last("panels", "view", "character").view.blocks) do
+      if block.kind == "heading" then
+        on = block.text == "Guild"
+      end
+      made[#made + 1] = on and block or nil
+    end
+    return made
+  end
+  local blocks = guild()
+  c.say("panels", "call", { id = blocks[1].call })
+  eq(c.sent[#c.sent], "\\score guild")
+  eq({ blocks[2].word, blocks[2].text, blocks[2].tip }, { "Guild level 22", "41.37%", "41.37% to guild level 23" })
+  assert(math.abs(blocks[2].part - 0.4137) < 1e-9)
+  eq({ blocks[3].word, blocks[3].text }, { "Rank", "Shaper of Thought" })
+  eq({ blocks[4].word, blocks[4].text }, { "Post", "Council member" })
+  eq({ blocks[5].kind, blocks[5].word, blocks[5].text, blocks[5].tip },
+    { "gauge", "Resonance", "clear", "Resonance: clear, step 6 of 10, 23% to the next" })
+  c.receive("Char.Guild.Info", { guild = "druid", level = 3, powers = { { name = "Focus", note = "moon", value = "calm" } } })
+  c.advance(0)
+  blocks = guild()
+  eq(#blocks, 3)
+  eq({ blocks[2].word, blocks[2].text }, { "Guild level 3", "" })
+  eq(blocks[2].part, nil, "a bar without a percentage")
+  eq({ blocks[3].kind, blocks[3].word, blocks[3].text }, { "fact", "Focus (moon)", "calm" })
+  c.receive("Char.Guild.Info", { guild = "", level = 0 })
+  c.advance(0)
+  eq(guild(), {})
+  quiet(c)
+end)
+
 test("a card has the clan tag, and offers Find and Invite", function()
   local c = scene.busy()
   c.say("panels", "tab", { id = "players" })
@@ -886,6 +922,38 @@ test("a card has the clan tag, and offers Find and Invite", function()
     c.say("panels", "call", { id = assert(offers[word], "no " .. word) })
     eq(c.sent[#c.sent], command)
   end
+  quiet(c)
+end)
+
+test("a card has an icon for each honor, and the rows of text stay", function()
+  local c = scene.busy()
+  c.say("panels", "tab", { id = "players" })
+  c.say("panels", "call", { id = find(c.last("panels", "view", "players").view.rows, "Bob").call })
+  eq(c.last("panels", "card").card.honors, nil, "before the game has answered")
+  c.receive("Game.Players.Info", scene.copy(fixtures.flair, { name = "bob", level = 88, race = "elf", guild = "mage",
+    gender = "male", kingdom = "Tristeza", noble_title = "Baron", clan = "lantern", clan_name = "The Lanternwrights",
+    clan_leader = 1, deity = "boccob", top_rankings = { cast = 2, stealth = 6 } }))
+  c.advance(0)
+  local card = c.last("panels", "card").card
+  local facts = card.facts
+  eq(card.honors, { { icon = "noble", tip = "Baron of Tristeza" }, { icon = "clan_leader", tip = "Leads The Lanternwrights" },
+    { icon = "ranking", tip = "2nd in cast" }, { icon = "god", tip = "Follows Boccob" } })
+  -- The page draws what is worn anew when it changes, so nothing of the honors may be in it.
+  local before = c.last("panels", "card").card
+  c.receive("Game.Players.Info", scene.copy(fixtures.flair, { name = "bob", level = 88, race = "elf", guild = "mage",
+    gender = "male", deity = "boccob" }))
+  c.advance(0)
+  local after = c.last("panels", "card").card
+  eq(after.honors, { { icon = "god", tip = "Follows Boccob" } })
+  for _, one in ipairs({ before, after }) do
+    one.honors, one.facts, one.actions, one.tell = nil, nil, nil, nil
+  end
+  eq(after, before, "what is worn")
+  local words = {}
+  for _, fact in ipairs(facts) do
+    words[fact.word] = true
+  end
+  assert(words.Kingdom and words.Clan and words.Ranked and words.Follows, "the rows of text")
   quiet(c)
 end)
 
@@ -1132,6 +1200,162 @@ test("a line with a tag has its parts from the game", function()
   })
 end)
 
+-- A line on a channel whose colors the game tells.
+local function hearSet(c, setting, channel, talker, text, tag)
+  c.receive("Comm.Channel.Text", { channel = channel, talker = talker, text = text, tag = tag, setting = setting })
+  c.advance(0)
+  local lines = c.last("chat", "lines").lines
+  return lines[#lines]
+end
+
+test("the first line with a setting asks for the colors, and gets them once they are here", function()
+  local c = scene.signIn()
+  c.receive("Char.Display.Values", scene.display("values"))
+  hear(c, "chat", "jord", "{Chat} Jord: one", { "{Chat} ", "" })
+  eq(count(c.gmcpSent, "Char.Display.List"), 0)
+  eq(hearSet(c, "chat", "chat", "jord", "{Chat} Jord: two", { "{Chat} ", "" }).paint, nil)
+  hearSet(c, "chat", "chat", "jord", "{Chat} Jord: three", { "{Chat} ", "" })
+  eq(count(c.gmcpSent, "Char.Display.List"), 1)
+  c.receive("Char.Display.Catalog", scene.display("catalog"))
+  c.advance(0)
+  local lines = c.last("chat", "paint").lines
+  eq({ #lines, lines[2].paint.night.words }, { 2, "#ffd700" }, "the line without a setting has none")
+  quiet(c)
+end)
+
+test("the chat shows each channel in the player's colors, by day and by night", function()
+  local c = scene.busy()
+  c.receive("Char.Display.Update", { channels = { newbie = "bold lime", ["newbie brackets"] = "coral" } })
+  local line = hearSet(c, "newbie", "newbie", "tam", "[Newbie Sir Tam] hi", { "[Newbie ", "]" })
+  eq(line.paint.night, { words = "#00ff00", signs = "#ff8787" })
+  eq(line.paint.day.words, "#0f7611")
+  eq(line.pieces.before, { { text = "[", sign = true }, { text = "Newbie " }, { text = "Sir ", title = true } })
+  eq(line.pieces.after, { { text = "]", sign = true } })
+  eq({ line.before, line.who, line.after, line.text }, { "[Newbie Sir ", "Tam", "]", " hi" })
+  quiet(c)
+end)
+
+test("a title is a part of the name, and so is a talker the game does not name", function()
+  local c = scene.busy()
+  local someone = hearSet(c, "newbie", "newbie", "", "[Newbie Someone] hi", { "[Newbie ", "]" })
+  eq(someone.pieces, { before = { { text = "[", sign = true }, { text = "Newbie " }, { text = "Someone", title = true },
+    { text = "]", sign = true } }, after = {} })
+  eq({ someone.before, someone.text }, { "[Newbie Someone]", " hi" })
+  local rina = hearSet(c, "guild", "druid", "rina", "Genin Rina > Druid >> hi", { "", " > Druid >>" })
+  eq(rina.pieces, { before = { { text = "Genin ", title = true } }, after = { { text = " " }, { text = ">", sign = true },
+    { text = " Druid " }, { text = ">>", sign = true } } })
+  local notice = hearSet(c, "chat", "chat", "", "Chat Welcome!", { "Chat", "" })
+  eq(notice.pieces.before, { { text = "Chat" } })
+  quiet(c)
+end)
+
+test("the pieces of a tag are the words of the line, whatever the tag", function()
+  local c = scene.busy()
+  for _, one in ipairs({
+    { "jord", "{Chat} Jord: hi", "{Chat} ", "" }, { "tam", "[Newbie Tam] hi", "[Newbie ", "]" },
+    { "rina", "Rina <Kanbu> hi", "", " <Kanbu>" }, { "", "[Party] The party is disbanded.", "[Party]", "" },
+    { "tam", "[Newbie Someone] Tam is here", "[Newbie ", "]" }, { "tam", "Newbie, Tam: hi", "Newbie, ", "" },
+    { "", "{\195\169 x} y", "{\195\169 ", "}" }, { "", "Chat", "Chat", "" },
+  }) do
+    local line = hearSet(c, "newbie", "newbie", one[1], one[2], { one[3], one[4] })
+    local joined = {}
+    for _, side in ipairs({ "before", "after" }) do
+      joined[side] = ""
+      for _, piece in ipairs(line.pieces[side]) do
+        joined[side] = joined[side] .. piece.text
+      end
+      eq(joined[side], line[side] or "", side .. " in " .. one[2])
+    end
+  end
+  quiet(c)
+end)
+
+-- What the chat's page got since it had so many messages: "lines" adds or draws, "paint" only colors.
+local function since(c, from)
+  local made = {}
+  for i = from + 1, #c.widgets.chat.messages do
+    local message = c.widgets.chat.messages[i]
+    if message.t == "lines" or message.t == "paint" then
+      made[#made + 1] = (message.fresh and "all " or "") .. message.t .. " " .. #message.lines
+    end
+  end
+  return made
+end
+
+test("the game's answer colors the lines where they stand, and the same colors again do nothing", function()
+  local c = scene.signIn()
+  c.receive("Char.Display.Values", scene.display("values"))
+  hearSet(c, "chat", "chat", "jord", "{Chat} Jord: one", { "{Chat} ", "" })
+  local from = #c.widgets.chat.messages
+  c.receive("Char.Display.Catalog", scene.display("catalog"))
+  c.receive("Char.Display.Values", scene.display("values"))
+  c.advance(0)
+  eq(since(c, from), { "paint 1" })
+  local painted, line = c.last("chat", "paint").lines[1], c.last("chat", "lines").lines[1]
+  eq({ painted.id, painted.paint.night.words, painted.pieces.before[1] }, { line.id, "#ffd700", { text = "{", sign = true } })
+  hearSet(c, "chat", "chat", "jord", "{Chat} Jord: two", { "{Chat} ", "" })
+  from = #c.widgets.chat.messages
+  c.disconnect()
+  c.connect()
+  c.receive("Char.Display.Values", scene.display("values"))
+  hearSet(c, "chat", "chat", "jord", "{Chat} Jord: three", { "{Chat} ", "" })
+  c.receive("Char.Display.Catalog", scene.display("catalog"))
+  c.receive("Char.Display.Values", scene.display("values"))
+  c.advance(0)
+  eq(since(c, from), { "lines 1", "paint 1" })
+  quiet(c)
+end)
+
+test("a new color reaches the lines that are there, and a gag draws nothing again", function()
+  local c = scene.busy()
+  hearSet(c, "newbie", "newbie", "tam", "[Newbie Tam] hi", { "[Newbie ", "]" })
+  c.receive("Char.Display.Update", { channels = { newbie = "coral" } })
+  c.advance(0)
+  local message = c.last("chat", "paint")
+  eq({ #message.lines, message.lines[1].paint.night.words }, { 1, "#ff8787" })
+  c.receive("Char.Display.Update", { gags = { hitting = 1 } })
+  c.advance(0)
+  assert(c.last("chat", "paint") == message, "drawn again for a gag")
+  c.say("chat", "tab", { id = "tells" })
+  c.say("chat", "tab", { id = "all" })
+  local lines = c.last("chat", "lines").lines
+  eq(lines[#lines].paint.night.words, "#ff8787")
+  quiet(c)
+end)
+
+test("the colors of the chat stay when the connection ends", function()
+  local c = scene.busy()
+  local paint = hearSet(c, "chat", "chat", "jord", "{Chat} Jord: hi", { "{Chat} ", "" }).paint
+  assert(paint, "no colors")
+  local drawn = c.last("chat", "lines")
+  c.disconnect()
+  assert(c.last("chat", "lines") == drawn, "drawn again at the end")
+  c.say("chat", "tab", { id = "tells" })
+  c.say("chat", "tab", { id = "all" })
+  local lines = c.last("chat", "lines").lines
+  eq(lines[#lines].paint, paint)
+  quiet(c)
+end)
+
+test("the two papers of the chat are those of the page", function()
+  local file = assert(io.open("src/ui/page.css", "rb"))
+  local css = file:read("*a")
+  file:close()
+  local GUI = scene.busy().world.StickMUD
+  for mode, paper in pairs(GUI.chat.papers) do
+    local block = css:match("#app%[data%-mode=" .. mode .. "%] (%b{})")
+    eq(block:match("%-%-ink: (#%x+)"), paper.ink, mode)
+    -- A line under the pointer lies on the raised one.
+    for _, name in ipairs({ "field", "raised" }) do
+      local ground = block:match("%-%-" .. name .. ": (#%x+)")
+      for _, hex in ipairs({ "#ff0000", "#0000ff", "#00ff00", "#ffff00", "#ffffff", "#000000", "#808080" }) do
+        local got = GUI.color.contrast(GUI.color.readable(hex, paper.ink, paper.field), ground)
+        assert(got >= 4.5, string.format("%s by %s on %s: %.2f", hex, mode, name, got))
+      end
+    end
+  end
+end)
+
 test("a hidden talker stays hidden, also when a tag shows where the name would be", function()
   checkLines(on("newbie", "ninjakanbu"), {
     { "newbie", "zyr", "[Newbie Someone]||| is Zyr here?", "[Newbie Someone]", { "[Newbie ", "]" } },
@@ -1277,6 +1501,96 @@ local function colors()
   c.sent = {}
   return c, d
 end
+
+test("a moment shows for three seconds, and the next one waits its turn", function()
+  local c = scene.busy()
+  c.receive("Game.Info", { event = "level" })
+  c.receive("Game.Info", { event = "rank" })
+  c.receive("Game.Info", { event = "rank" })
+  c.receive("Game.Info", { event = "no such thing" })
+  local shown = c.last("panels", "moment")
+  eq({ shown.text, shown.icon }, { "You gained a level", "level" })
+  eq(shown.speak, nil)
+  c.advance(3)
+  eq(c.last("panels", "moment").text, "You rose in rank")
+  c.advance(3)
+  eq(c.last("panels", "moment").text, nil)
+  eq(c.announced, { "You gained a level", "You rose in rank" })
+  quiet(c)
+end)
+
+test("a click takes the moment away, and the next one comes", function()
+  local c = scene.busy()
+  c.receive("Game.Info", { event = "level" })
+  c.receive("Game.Info", { event = "boom" })
+  c.advance(2)
+  c.say("panels", "moment")
+  eq(c.last("panels", "moment").text, "Boom!")
+  c.advance(2)
+  eq(c.last("panels", "moment").text, "Boom!", "the time of the first one ended the second")
+  c.say("panels", "moment")
+  eq(c.last("panels", "moment").text, nil)
+  c.say("panels", "moment")
+  eq(c.announced, { "You gained a level", "Boom!" })
+  quiet(c)
+end)
+
+test("no more than five moments wait", function()
+  local c = scene.busy()
+  for _, event in ipairs({ "level", "rank", "rip", "boom", "zombie", "trooper", "turkey" }) do
+    c.receive("Game.Info", { event = event })
+  end
+  c.advance(60)
+  eq(#c.announced, 6)
+  eq(c.announced[6], "A trooper falls")
+end)
+
+test("a moment shows in a window that is open, and is said also when none is", function()
+  local c = scene.busy()
+  c.close("panels")
+  c.receive("Game.Info", { event = "level" })
+  eq(c.last("panels", "moment"), nil)
+  eq(c.last("chat", "moment").text, "You gained a level")
+  c.close("chat")
+  c.receive("Game.Info", { event = "boom" })
+  local before = #c.widgets.chat.messages
+  c.advance(3)
+  eq(c.last("panels", "moment"), nil)
+  eq(c.last("chat", "moment").text, nil, "the window that had it is told that it is over")
+  eq(#c.widgets.chat.messages, before + 1)
+  eq(c.announced, { "You gained a level", "Boom!" })
+  quiet(c)
+end)
+
+test("a moment doesn't go to a window whose page has not started", function()
+  local c = scene.busy({ noAnnounce = true })
+  c.type("gui second on")
+  c.close("panels")
+  c.receive("Game.Info", { event = "level" })
+  eq(c.last("chat", "moment"), { t = "moment", text = "You gained a level", icon = "level", speak = true })
+  quiet(c)
+end)
+
+test("the second window may go while it shows a moment", function()
+  local c = scene.busy()
+  c.type("gui second on")
+  c.ready("panels2")
+  c.close("panels")
+  c.receive("Game.Info", { event = "level" })
+  eq(c.last("panels2", "moment").text, "You gained a level")
+  c.type("gui second off")
+  c.receive("Game.Info", { event = "boom" })
+  c.advance(3)
+  eq(c.last("chat", "moment").text, "Boom!")
+  quiet(c)
+end)
+
+test("a MudForge without announce lets the page say it", function()
+  local c = scene.busy({ noAnnounce = true })
+  c.receive("Game.Info", { event = "level" })
+  eq(c.last("panels", "moment").speak, true)
+  quiet(c)
+end)
 
 test("gui colors opens the panel, which asks for the long list once", function()
   local c = scene.signIn()
