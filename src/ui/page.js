@@ -625,6 +625,15 @@
     body.replaceChildren(el("div", { class: "bars" }, face(message.portrait), ...bars), ...(chips[0] ? [el("div", { class: "effects" }, ...chips)] : []));
   }
 
+  // The place for it is always there, as a screen reader only tells of what changes in a place that it knows.
+  const moment = document.getElementById("moment");
+  moment.addEventListener("click", () => say("moment"));
+  function drawMoment(message) {
+    if (message.speak) moment.removeAttribute("aria-hidden");
+    else moment.setAttribute("aria-hidden", "true");
+    moment.replaceChildren(...(message.text ? [icon(message.icon), el("span", null, message.text)] : []));
+  }
+
   const hear = {
     look(message) {
       mode = message.mode === "day" ? "day" : "night";
@@ -637,6 +646,7 @@
     values: (message) => values(message.values),
     card: (message) => drawCard(message.card),
     confirm: drawAsk,
+    moment: drawMoment,
     lines: drawLines,
     vitals: drawVitals,
   };

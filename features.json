@@ -121,7 +121,10 @@
       "how": "On a phone, MudForge puts a strip of its own gauges above the quick actions."
     },
     "moments": {
-      "is": "owed"
+      "is": "yes",
+      "tests": [
+        "a moment shows for three seconds, and the next one waits its turn"
+      ]
     },
     "map": {
       "is": "own",

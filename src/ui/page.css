@@ -148,6 +148,8 @@ button.person:hover { background: var(--raised); }
 
 #over, #ask { position: absolute; z-index: 5; inset: var(--bar, 0px) 0 0; overflow: auto; background: var(--field); }
 #ask { z-index: 6; display: grid; place-content: center; gap: 12px; padding: 16px; }
+#moment { position: absolute; z-index: 5; inset: var(--bar, 0px) 0 auto; }
+#moment:not(:empty) { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 16px; background: var(--or-fill); color: #16181c; font: 1.7em/1.1 Grenze, Vollkorn, Georgia, serif; cursor: pointer; }
 #ask p { margin: 0; } .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .stage { overflow: hidden; } #over .stage { min-height: 100%; }
 .sheet { position: relative; }

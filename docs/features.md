@@ -35,7 +35,7 @@ The web client on [play.stickmud.com](https://play.stickmud.com) runs the GUI fo
 | Vitals: the character's points, the enemy, and effects that run out | Yes | Yes | |
 | More room for the effects beside the vitals: a row of their own | Yes | In its own way | The effects in the window Vitals go on in the next row when one is full. |
 | A bar with the vitals for a small screen | Yes | In its own way | On a phone, MudForge puts a strip of its own gauges above the quick actions. |
-| A banner for a special moment, such as a new level | Yes | Planned | |
+| A banner for a special moment, such as a new level | Yes | Yes | |
 | The map in a panel, with the exits as a compass | Yes | In its own way | MudForge has a map of its own, and the panel Room has the exits. |
 | Watch: the game's videos in a panel | Yes | No | MudForge plays only the sound of a video from the game. The game sends videos only in its media test room. |
 | Buttons for channels and for each kind of sound | Yes | Planned | In a new panel Settings, with what the gui commands do. |
