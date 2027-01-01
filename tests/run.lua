@@ -835,7 +835,7 @@ test("every panel draws in a busy session, and with nothing", function()
   end }) do
     local c = make()
     local tabs = c.last("panels", "tabs").tabs
-    eq(#tabs, 11, "panels")
+    eq(#tabs, 12, "panels")
     for _, tab in ipairs(tabs) do
       c.say("panels", "tab", { id = tab.id })
       local view = c.last("panels", "view", tab.id)
@@ -1705,7 +1705,7 @@ test("the settings stay, and wrong ones get the help", function()
   eq(again.widgets.panels2, nil)
   local before = #again.echoed
   again.type("gui text 99")
-  eq(#again.echoed, before + 9)
+  eq(#again.echoed, before + 10)
   eq(again.last("panels", "look").size, 18)
   quiet(c)
   quiet(again)
@@ -1905,6 +1905,80 @@ test("a player whose map is graphical gets no tip, and gui map says that it is o
   c.type("gui map")
   assert(c.echoed[#c.echoed]:find("Map Style, and choose", 1, true))
   quiet(c)
+end)
+
+-- The blocks of the panel Settings, and what in them has a key.
+local function options(c, name)
+  return c.last(name or "panels", "view", "settings").view.blocks
+end
+local function option(c, key, name)
+  for _, block in ipairs(options(c, name)) do
+    for _, one in ipairs(block.picks or { block }) do
+      if one.key == key then
+        return one
+      end
+    end
+  end
+end
+local function open(c)
+  c.type("gui settings")
+  c.advance(0)
+end
+local function set(c, key, name)
+  c.say(name or "panels", "call", { id = assert(option(c, key, name), "nothing has the key " .. key).call })
+end
+
+test("the panel Settings has a button for what the gui commands do", function()
+  local c = scene.busy()
+  open(c)
+  eq({ option(c, "theme night").chosen, option(c, "theme day").chosen }, { true, false })
+  set(c, "theme day")
+  eq({ c.last("panels", "look").mode, option(c, "theme day").chosen }, { "day", true })
+  set(c, "text larger")
+  eq(c.last("panels", "look").size, 15)
+  set(c, "times on")
+  set(c, "titles off")
+  eq({ c.saved.settings.times, c.saved.settings.titles }, { true, false })
+  c.close("chat")
+  set(c, "show")
+  eq(c.widgets.chat.visible, true)
+  set(c, "map")
+  assert(c.echoed[#c.echoed]:find("Map Style, and choose", 1, true))
+  set(c, "open colors")
+  assert(c.last("panels", "view", "display"))
+  quiet(c)
+end)
+
+test("the text stops at its smallest and largest size", function()
+  local c = scene.busy({ saved = { settings = { textSize = 24 } } })
+  open(c)
+  eq({ option(c, "text larger").off, option(c, "text smaller").off }, { true, nil })
+  set(c, "text larger")
+  eq(c.last("panels", "look").size, 24)
+  c.type("gui text 11")
+  eq({ option(c, "text smaller").off, option(c, "text larger").off }, { true, nil })
+  set(c, "text smaller")
+  eq(c.last("panels", "look").size, 11)
+end)
+
+test("the second window can be turned off from itself", function()
+  local c = scene.busy()
+  open(c)
+  set(c, "second on")
+  c.ready("panels2")
+  c.say("panels2", "tab", { id = "settings" })
+  set(c, "second off", "panels2")
+  eq(c.widgets.panels2, nil)
+  eq(option(c, "second off").chosen, true)
+  c.advance(60)
+  quiet(c)
+end)
+
+test("a setting that is typed shows in the panel", function()
+  local c = scene.busy()
+  open(c)
+  c.type("gui times on")
+  eq(option(c, "times on").chosen, true)
 end)
 
 local function decoded(path)

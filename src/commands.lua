@@ -4,6 +4,7 @@ local commands = StickMUD.commands
 local settings, boards = StickMUD.settings, StickMUD.boards
 
 local help = {
+  "gui settings: a panel with these choices",
   "gui theme day, gui theme night: the colors of the panels",
   "gui text 11 to 24: the size of the text in the panels",
   "gui second on, gui second off: a second window with panels",
@@ -43,6 +44,7 @@ function commands.start()
       commands.help()
     end
   end, { name = "stickmud-gui" })
+  addAlias("^gui settings$", "", function() StickMUD.panels.open("settings") end, { name = "stickmud-gui-settings" })
   addAlias("^gui colors$", "", function() StickMUD.panels.open("display") end, { name = "stickmud-gui-colors" })
   addAlias("^gui flair$", "", function() StickMUD.panels.open("flair") end, { name = "stickmud-gui-flair" })
   addAlias("^gui show$", "", boards.showAll, { name = "stickmud-gui-show" })

@@ -50,4 +50,4 @@ The web client on [play.stickmud.com](https://play.stickmud.com) runs the GUI fo
 | Buttons in the client's toolbar that show and hide the windows | No | Yes | In Mudlet the panels are part of its window, with a rail of icons. |
 | Title bars that can be turned off | No | Yes | In Mudlet the panels are part of its window and have no title bars. |
 | A question before the supporter service is asked for anything | No | Yes | MudForge itself asks the player for permission, so the interface first says what it is for. |
-| A command that lists the interface's own commands | No | Yes | In Mudlet the panel Settings has these choices. |
+| A command that lists the interface's own commands | No | Yes | In Mudlet only the panel Settings has these choices. |

@@ -130,7 +130,7 @@
   const blocks = {
     words: (one) => el("p", { class: "nothing" }, one.text),
     heading: (one) => press(one.call, { class: "heading", title: one.tip, "data-k": `heading ${one.text}` }, one.text),
-    button: (one) => el("div", { class: "chips" }, press(one.call, { class: "plain", "data-k": one.text }, one.text)),
+    button: (one) => el("div", { class: "chips" }, press(one.call, { class: "plain", "data-k": one.key || one.text }, one.text)),
     gauge,
     person: (one) => press(one.call, { class: "person" + (one.small ? " small" : ""), "data-k": `person ${one.name}` }, face(one.portrait),
       el("span", { class: "words" }, one.small ? el("b", null, one.name) : el("h2", null, one.name), el("span", { class: "note" }, one.text || ""))),
@@ -169,7 +169,7 @@
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.179 ? "#000" : "#fff";
   }
   const pick = (one) => press(one.call, { class: "pick", "aria-pressed": one.chosen === undefined ? null : String(one.chosen),
-    "aria-label": one.name, "data-k": one.key || one.name }, one.text);
+    "aria-label": one.name, "aria-disabled": one.off ? "true" : null, "data-k": one.key || one.name }, one.text);
   const picks = (one) => el("div", { class: "picks", role: "group", "aria-label": one.name }, ...list(one.picks).map(pick));
   Object.assign(blocks, {
     bar: (one) => el("div", { class: "find bar" }, ...list(one.buttons).map((button) => press(button.call,

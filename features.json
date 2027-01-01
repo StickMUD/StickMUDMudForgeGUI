@@ -146,7 +146,8 @@
     "layouts": {
       "is": "own",
       "how": "MudForge arranges the windows itself, and there is a second window for panels.",
-      "tests": ["the second window has its button only while there is one"],
+      "tests": ["the second window has its button only while there is one", "the panel Settings has a button for what the gui commands do"],
+      "panels": ["settings"],
       "commands": ["gui second", "gui show"]
     },
     "day-and-night": {
@@ -198,9 +199,9 @@
     },
     "command-list": {
       "what": "A command that lists the interface's own commands",
-      "why": "In Mudlet the panel Settings has these choices.",
-      "tests": ["the settings stay, and wrong ones get the help"],
-      "commands": ["gui help"]
+      "why": "In Mudlet only the panel Settings has these choices.",
+      "tests": ["the settings stay, and wrong ones get the help", "the panel Settings has a button for what the gui commands do"],
+      "commands": ["gui help", "gui settings"]
     }
   }
 }
