@@ -1963,6 +1963,19 @@ test("the text stops at its smallest and largest size", function()
   eq(c.last("panels", "look").size, 11)
 end)
 
+test("two quick clicks change the size of the text twice", function()
+  local c = scene.busy()
+  open(c)
+  for key, size in pairs({ ["text larger"] = 16, ["text smaller"] = 12 }) do
+    c.type("gui text 14")
+    c.advance(0)
+    local click = { id = option(c, key).call }
+    c.say("panels", "call", click)
+    c.say("panels", "call", click)
+    eq(c.last("panels", "look").size, size)
+  end
+end)
+
 test("the second window can be turned off from itself", function()
   local c = scene.busy()
   open(c)
@@ -2159,7 +2172,7 @@ test("a way to support the game puts its link in the game's window", function()
     local c = trying(nil, { noHyperlink = older })
     press(c, "see tiers")
     eq(status(c), "")
-    press(c, "support Patreon")
+    press(c, "support https://www.patreon.com/example")
     eq(c.echoed[#c.echoed], "Support on Patreon: https://www.patreon.com/example")
     eq(c.links[1], not older and { "[Open it in your browser]", "https://www.patreon.com/example",
       { hint = "https://www.patreon.com/example" } } or nil)

@@ -316,7 +316,7 @@ local function tiersPage()
   end
   blocks[#blocks + 1] = { kind = "hint", text = words.why }
   for _, link in ipairs(sheet and sheet.links or {}) do
-    blocks[#blocks + 1] = { kind = "button", key = "support " .. link.name, text = "Support on " .. link.name,
+    blocks[#blocks + 1] = { kind = "button", key = "support " .. link.url, text = "Support on " .. link.name,
       call = does(function() support(link) end) }
     blocks[#blocks + 1] = { kind = "hint", text = link.url }
   end

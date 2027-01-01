@@ -151,7 +151,7 @@ for _, mode in ipairs({ arg[1] or "night" }) do
   end
   c = flair(mode, tiers, own, {})
   click(c, "flair", "see tiers")
-  click(c, "flair", "support Patreon")
+  click(c, "flair", "support https://www.patreon.com/example")
   frame("tiers", 380, 520, c, "panels")
   for _, accent in ipairs({ "fire", "wind", "spirit" }) do
     c = start(mode, { accent = accent })

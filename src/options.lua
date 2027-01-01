@@ -40,6 +40,13 @@ local function onOff(blocks, key, title, turn)
     { key .. " off", "Off", not on, function() turn(false) end } })
 end
 
+-- From the size at the time of the click, since a second one may come before the next drawing.
+local function resize(by)
+  return function()
+    settings.set("textSize", math.max(smallest, math.min(largest, settings.get("textSize") + by)))
+  end
+end
+
 -- ---- The pages --------------------------------------------------------------------------------------------------
 
 local fill = {}
@@ -56,8 +63,8 @@ function fill.window(blocks)
   picks(blocks, "Accent color", accents)
   add(blocks, { kind = "hint", text = "Auto takes the color of the realm you are in, and gold everywhere else." })
   local sizes = picks(blocks, "Text size: " .. size, {
-    { "text smaller", "Smaller", nil, turns("textSize", math.max(size - 1, smallest)) },
-    { "text larger", "Larger", nil, turns("textSize", math.min(size + 1, largest)) } })
+    { "text smaller", "Smaller", nil, resize(-1) },
+    { "text larger", "Larger", nil, resize(1) } })
   sizes[1].off, sizes[2].off = size <= smallest or nil, size >= largest or nil
   onOff(blocks, "times", "Time before each line of the chat")
   onOff(blocks, "second", "A second window of panels")
