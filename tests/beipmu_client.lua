@@ -89,7 +89,7 @@ local function client(options)
   end
   function c.receive(message, data) env.beip("gmcp", message, json.encode(data)) end
   function c.load()
-    env.beip("start", 0)
+    env.beip("start", c.session and c.session.connected and 1 or 0)
     for _, name in ipairs({ "panels", "chat", "vitals", "panels2" }) do
       if c.widgets[name] then
         c.ready(name)
