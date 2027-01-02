@@ -1,0 +1,21 @@
+/* The page around the windows. The windows have src/ui/page.css. */
+html, body { margin: 0; height: 100%; }
+body {
+  --field: #14171c; --raised: #1b1f26; --ink: #e9e7e0; --dim: #a7aaa8; --line: #363c46; --or: #dfb250;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--field); color: var(--ink); font: 15px/1.4 Georgia, serif;
+}
+body[data-mode=day] { --field: #e7e9e6; --raised: #f2f3f1; --ink: #191a1d; --dim: #4b4e55; --line: #bcc1bb; --or: #7a5810; }
+[hidden] { display: none !important; }
+#windows { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+iframe { display: block; flex: none; width: 100%; border: 0; }
+iframe + iframe { border-top: 1px solid var(--line); }
+iframe.panels, iframe.panels2 { flex: 3 1 0; min-height: 200px; }
+iframe.chat { flex: 2 1 0; min-height: 120px; }
+iframe.vitals { order: 1; height: 110px; }
+#tip { flex: none; margin: 0; padding: 6px 10px; background: var(--raised); border-bottom: 1px solid var(--line); }
+.words { padding: 16px; }
+.words p { margin: 0 0 8px; }
+a { color: var(--or); }
+button { font: inherit; padding: 2px 10px; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 4px; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--or); outline-offset: 1px; }
