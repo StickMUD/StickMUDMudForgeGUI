@@ -1,7 +1,33 @@
--- lua5.1 tests/run.lua, after tools/build.py
+-- lua5.1 tests/run.lua [--client beipmu], after tools/build.py
 package.path = "tests/?.lua;" .. package.path
+local onBeipmu = arg[1] == "--client" and arg[2] == "beipmu"
+assert(onBeipmu or not arg[1], "The only option is --client beipmu.")
+if onBeipmu then
+  package.preload.client = function() return dofile("tests/beipmu_client.lua") end
+end
 local fixtures, scene, client = require("fixtures"), require("scene"), require("client")
 local passed, failed = 0, 0
+-- The tests of what only MudForge has.
+local titleBars, toolbar, landscape = "no title bars in BeipMU", "no toolbar in BeipMU", "no landscape map in BeipMU"
+local announce = "BeipMU can't say a text, so the page's own live region does"
+local leftOut = onBeipmu and {
+  ["the title bars go and come back, and the pages know"] = titleBars,
+  ["gui titles also undoes what the player set in a window's own settings"] = titleBars,
+  ["a second window keeps the title bar that the player chose for it"] = titleBars,
+  ["a second window that was away gets the title bar of the others"] = titleBars,
+  ["the buttons in the toolbar show and hide the windows, and follow one that is closed another way"] = toolbar,
+  ["the second window has its button only while there is one"] = toolbar,
+  ["the tip about the graphical map comes once in a world, not at once"] = landscape,
+  ["a player whose map is graphical gets no tip, and gui map says that it is on"] = landscape,
+  ["the panel Settings has a button for what the gui commands do"] = titleBars,
+  ["what a client can't do has no button in Settings, and no tip"] = titleBars,
+  ["a moment shows for three seconds, and the next one waits its turn"] = announce,
+  ["a click takes the moment away, and the next one comes"] = announce,
+  ["no more than five moments wait"] = announce,
+  ["a moment shows in a window that is open, and is said also when none is"] = announce,
+  ["a way to support the game puts its link in the game's window"] = "BeipMU's links are plain addresses",
+} or {}
+local left = 0
 
 local function show(value)
   return type(value) == "table" and require("json").encode(value) or tostring(value)
@@ -12,6 +38,10 @@ local function eq(got, wanted, what)
   end
 end
 local function test(name, fn)
+  if leftOut[name] then
+    leftOut[name], left = nil, left + 1
+    return
+  end
   local done, problem = xpcall(fn, debug.traceback)
   passed, failed = passed + (done and 1 or 0), failed + (done and 0 or 1)
   if not done then
@@ -323,7 +353,7 @@ test("nothing is asked of the service before the player has read why and said ye
   c.advance(1000)
   eq(#c.http, 0, "requests before the yes")
   eq(row(c, "Bob").note, "88 elf mage")
-  assert(notice(c).text:find("supporters.stickmud.com", 1, true) and notice(c).text:find("Always Allow", 1, true), notice(c).text)
+  assert(notice(c).text:find("supporters.stickmud.com", 1, true) and notice(c).text:find(c.world.StickMUD.client.connects, 1, true), notice(c).text)
   click(c, notice(c).buttons, "Show them")
   eq(#c.http, 1, "requests after the yes")
   eq(notice(c), nil)
@@ -2082,8 +2112,7 @@ test("each kind of sound has its buttons", function()
     set(c, key)
     eq(c.sent[#c.sent], "\\" .. command)
   end
-  eq(options(c)[#options(c)].text,
-    "MudForge's own speaker icon turns all sound off at once. What is playing is in its settings, under Audio.")
+  eq(options(c)[#options(c)].text, c.world.StickMUD.client.sound)
   quiet(c)
 end)
 
@@ -2305,5 +2334,106 @@ test("each panel and each gui command belongs to one feature", function()
   eq(got, wanted)
 end)
 
-print(string.format("%d passed, %d failed", passed, failed))
+-- ---- Only in BeipMU ----------------------------------------------------------------------------------------------
+
+if onBeipmu then
+  test("party data arrives as Group.Info", function()
+    local function party(name)
+      local c = scene.signIn()
+      c.say("panels", "tab", { id = "party" })
+      c.receive(name, fixtures["Group"])
+      c.advance(0)
+      return show(c.last("panels", "view", "party").view)
+    end
+    eq(party("Group.Info"), party("Group"))
+    assert(party("Group.Info") ~= party("Char.Other"))
+  end)
+
+  test("nothing that the panels say names MudForge", function()
+    local c = scene.busy()
+    for _, id in ipairs(c.world.StickMUD.panels.order) do
+      c.say("panels", "tab", { id = id })
+      local said = show(c.last("panels", "view", id))
+      assert(not said:find("MudForge", 1, true), id .. ": " .. said)
+    end
+    c.say("panels", "tab", { id = "settings" })
+    for _, page in ipairs({ "channels", "sound", "window" }) do
+      set(c, "page " .. page)
+      assert(not show(options(c)):find("MudForge", 1, true), page)
+    end
+  end)
+
+  test("the panel Settings has only what works in BeipMU", function()
+    local c = scene.busy()
+    open(c)
+    eq({ option(c, "titles on"), option(c, "show"), option(c, "map") }, {})
+    set(c, "theme day")
+    set(c, "text larger")
+    set(c, "times on")
+    set(c, "second on")
+    eq({ c.last("panels", "look").mode, c.last("panels", "look").size }, { "day", 15 })
+    eq({ c.saved.settings.times, c.widgets.panels2 ~= nil }, { true, true })
+    set(c, "open colors")
+    assert(c.last("panels", "view", "display"))
+    c.advance(60)
+    eq(tips(c), 0)
+    quiet(c)
+  end)
+
+  test("a command may go only after the sign-in", function()
+    local c = client()
+    c.load()
+    c.connect()
+    eq(c.why(), "You are not signed in.")
+    c.receive("Char.Name", { name = "Rowena", fullname = "Rowena" })
+    eq(c.why(), "")
+    c.disconnect()
+    eq(c.why(), "You are not signed in.")
+  end)
+
+  test("moments show one after the other, and the page says them", function()
+    local c = scene.busy()
+    c.receive("Game.Info", { event = "level" })
+    c.receive("Game.Info", { event = "boom" })
+    eq(c.last("panels", "moment"), { t = "moment", text = "You gained a level", icon = "level", speak = true })
+    c.advance(3)
+    eq({ c.last("panels", "moment").text, c.last("panels", "moment").speak }, { "Boom!", true })
+    c.say("panels", "moment")
+    eq(c.last("panels", "moment").text, nil)
+    quiet(c)
+  end)
+
+  test("a way to support the game puts its address in the game's window, where BeipMU makes a link of it", function()
+    local c = trying()
+    press(c, "see tiers")
+    press(c, "support https://www.patreon.com/example")
+    eq(c.echoed[#c.echoed], "[Open it in your browser] https://www.patreon.com/example")
+    eq(status(c), "The link to Patreon is in the game's window now. Click it there.")
+    quiet(c)
+  end)
+
+  test("a second answer to one request is ignored", function()
+    local c = served()
+    answer(c, dressed)
+    answer(c, dressed)
+    eq(row(c, "Bob").heart, true)
+    quiet(c)
+  end)
+
+  test("an error in one handler is told, and the others go on", function()
+    local c = scene.signIn()
+    local heard = 0
+    c.world.registerAnonymousEventHandler("gmcp.Char.Other", function() error("broken") end)
+    c.world.registerAnonymousEventHandler("gmcp.Char.Other", function() heard = heard + 1 end)
+    c.receive("Char.Other", {})
+    eq({ heard, #c.logged }, { 1, 1 })
+    assert(c.logged[1]:find("broken", 1, true), c.logged[1])
+  end)
+end
+
+for name in pairs(leftOut) do
+  failed = failed + 1
+  print("FAILED no test has this name, which is to be left out: " .. name)
+end
+print(string.format("%d passed, %d failed", passed, failed) .. (left > 0 and ", " .. left .. " left out" or ""))
 os.exit(failed == 0 and 0 or 1)

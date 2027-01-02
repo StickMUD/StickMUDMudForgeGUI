@@ -34,6 +34,9 @@ jobs:
       - name: Run the tests
         run: lua5.1 tests/run.lua
 
+      - name: Run the tests in the host for BeipMU
+        run: lua5.1 tests/run.lua --client beipmu
+
       - name: Check the page of features
         run: python3 tools/features.py --check
 
