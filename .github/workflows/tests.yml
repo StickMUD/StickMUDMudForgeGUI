@@ -34,6 +34,22 @@ jobs:
       - name: Run the tests
         run: lua5.1 tests/run.lua
 
+      - name: Run the tests in the host for BeipMU
+        run: lua5.1 tests/run.lua --client beipmu
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: beipmu/package-lock.json
+
+      # Chrome is on the runner already.
+      - name: Build the page for BeipMU and run its tests
+        run: |
+          npm ci --prefix beipmu
+          node beipmu/build.mjs
+          node --test beipmu/tests/*.test.mjs
+
       - name: Check the page of features
         run: python3 tools/features.py --check
 

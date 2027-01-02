@@ -110,6 +110,31 @@ best that its client offers.
 6. play.stickmud.com moves to the new GUI for Mudlet with a release of its own.
 7. `help flair` in the game, and other pages that name clients, change once players have the release.
 
+## For BeipMU
+
+[BeipMU](https://github.com/BeipDev/BeipMU) is a client for Windows that can show a web page beside the game. The folder
+`beipmu` has such a page. It runs the same scripts as MudForge: `host.lua` and `app.js` give them the functions that
+MudForge has, and `line.js` is a command line, as BeipMU can't give the keyboard back after a click. What is different
+is in `beipmu/client.lua` and `beipmu/features.json`.
+
+Build it and run its tests with Node 24 and Chrome, after `python3 tools/build.py`:
+
+    npm ci --prefix beipmu
+    node beipmu/build.mjs
+    npm test --prefix beipmu
+    lua5.1 tests/run.lua --client beipmu
+
+To see it with a game server on this computer, type
+`node beipmu/tests/live.mjs <port> <name> <password> <picture>`. It signs in and saves a picture.
+
+play.stickmud.com serves the page at `/beipmu/`, from a release here that the
+[web client](https://github.com/StickMUD/StickMUDWebClient) names. To release it:
+
+1. Raise `beipmu/VERSION`, and build with `node beipmu/build.mjs --release`.
+2. `gh release create beipmu-<version> dist/stickmud-beipmu-<version>.zip --latest=false`. Without `--latest=false` it
+   would take the place of MudForge's package as the latest release.
+3. Name the version and the sha256 that the build printed in the web client, and release that.
+
 ## Releasing it
 
 Wait until all that the version needs is live. 1.7.0 and later need version 0.3.0 of the supporter service and its proxy

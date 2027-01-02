@@ -7,6 +7,7 @@ plugin = {
 }
 
 loadModule("compat.lua")
+loadModule("client.lua")
 loadModule("shared/Core_Bus.lua")
 loadModule("shared/Core_LookData.lua")
 loadModule("shared/Core_Color.lua")

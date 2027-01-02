@@ -23,6 +23,15 @@ They are loaded from the same place, and are under the SIL Open Font License 1.1
 - **Grenze Gotisch**, by The Grenze Gotisch Project Authors, unchanged.
 - **Commit Mono**, by Eigil Nikolajsen, unchanged.
 
-## The client
+## The clients
 
 - [MudForge](https://mudforge.org), the client this package is for.
+- [BeipMU](https://github.com/BeipDev/BeipMU), the client that the page in [beipmu](beipmu) is for.
+
+## In the page for BeipMU
+
+All three are under the MIT License, and their texts are beside the page in `LICENSES.txt`.
+
+- [wasmoon-lua5.1](https://github.com/X3ZvaWQ/wasmoon-lua5.1), by Gabriel Francisco and X3ZvaWQ, runs the scripts.
+- [Lua 5.1](https://www.lua.org), by Lua.org, PUC-Rio, is inside it.
+- [lodash](https://lodash.com), by the OpenJS Foundation and other contributors.
