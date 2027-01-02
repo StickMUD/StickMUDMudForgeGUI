@@ -1,0 +1,22 @@
+{
+  "answers": {
+    "phone": { "is": "no", "why": "It runs only on Windows." },
+    "map": { "is": "own", "how": "The panel Room has the exits." },
+    "videos": { "is": "owed", "note": "They can play in the panel, and come in a later version." },
+    "speaker": { "is": "own", "how": "It plays the sound itself." },
+    "layouts": { "is": "own", "how": "The windows are in one panel, which BeipMU docks. There is a second window for panels." },
+    "match-game": { "is": "no", "why": "Its colors are set in its own settings." },
+    "text-size": { "is": "own", "how": "One size for all windows, in Settings." },
+    "landscape-map": { "is": "no", "why": "It has no map that a page can draw on." },
+    "toolbar-buttons": { "is": "no", "why": "A page can't add buttons to its toolbar." },
+    "title-bars": { "is": "no", "why": "The windows are in one panel and have no title bars." },
+    "asks-before-connecting": { "is": "yes" },
+    "command-list": { "is": "no", "why": "A page can't read what is typed in the game's window. The panel Settings has all the choices." }
+  },
+  "own": {
+    "panel-command-line": {
+      "what": "A command line in the panel",
+      "why": "BeipMU can't give the keyboard back to the game's window after a click in the panel."
+    }
+  }
+}

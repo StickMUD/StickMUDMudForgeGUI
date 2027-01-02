@@ -47,7 +47,7 @@ function standIn(connected) {
   window.chrome.webview = { hostObjects: { client } };
 }
 
-// Options: server, context (a new one by default), width, beipmu (false for an ordinary browser), connected, missing (a file).
+// Options: server, context (a new one by default), width, beipmu (false for an ordinary browser), connected, missing (a file), web (let the page reach the web).
 export async function open(browser, options) {
   const context = options.context || await browser.newContext({ viewport: { width: options.width || 560, height: 900 } });
   const page = await context.newPage();
@@ -55,7 +55,7 @@ export async function open(browser, options) {
   page.on("pageerror", (error) => problems.push(`error: ${error.message}`));
   page.on("console", (message) => message.type() === "error" && problems.push(`console: ${message.text()}`));
   // Nothing in a test goes to the web. Pictures and fonts come empty.
-  await context.route((url) => url.hostname !== "127.0.0.1", (route) =>
+  if (!options.web) await context.route((url) => url.hostname !== "127.0.0.1", (route) =>
     route.fulfill({ status: 200, contentType: route.request().url().includes("supporters.") ? "application/json" : "image/svg+xml",
       headers: { "Access-Control-Allow-Origin": "*" }, body: route.request().url().includes("supporters.") ? "{}"
         : '<svg xmlns="http://www.w3.org/2000/svg"/>' }));

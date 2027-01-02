@@ -2309,6 +2309,30 @@ test("each answer has what it needs, and the tests it names are there", function
   end
 end)
 
+test("BeipMU's answers are about features that exist, and none names MudForge", function()
+  local shared, mine, beipmu = decoded("src/shared/features.json"), decoded("features.json"), decoded("beipmu/features.json")
+  local needs = { yes = {}, own = { "how" }, no = { "why" }, owed = {}, open = {} }
+  for id, one in pairs(beipmu.answers) do
+    assert(shared[id] or mine.own[id], "no feature is called " .. id)
+    for _, key in ipairs(assert(needs[one.is], id .. " has no answer that we know")) do
+      assert(type(one[key]) == "string" and one[key] ~= "", id .. " lacks " .. key)
+    end
+  end
+  for id, one in pairs(beipmu.own) do
+    assert(not shared[id] and not mine.own[id] and one.what and one.why, id)
+  end
+  for _, part in pairs(beipmu) do
+    for id, one in pairs(part) do
+      assert(not show(one):find("MudForge", 1, true), id .. " names MudForge")
+    end
+  end
+  for _, part in pairs(mine) do
+    for id, one in pairs(part) do
+      assert(beipmu.answers[id] or not ((one.how or "") .. (one.why or "")):find("MudForge", 1, true), id .. " needs an answer")
+    end
+  end
+end)
+
 test("each panel and each gui command belongs to one feature", function()
   local c = scene.busy()
   local wanted, got = { panels = {}, commands = {} }, { panels = {}, commands = {} }
