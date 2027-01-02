@@ -31,7 +31,7 @@ end
 
 -- The tip comes once in each world, when the first texts of the game are read.
 local function arrived()
-  if settings.get("mapTip") or map.due then
+  if not StickMUD.client.landscape or settings.get("mapTip") or map.due then
     return
   end
   map.due = timers.now() + WAIT

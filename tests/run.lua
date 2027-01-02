@@ -1951,6 +1951,27 @@ test("the panel Settings has a button for what the gui commands do", function()
   quiet(c)
 end)
 
+test("what a client can't do has no button in Settings, and no tip", function()
+  local c = client()
+  c.load()
+  for _, key in ipairs({ "titleBars", "closes", "landscape" }) do
+    eq(c.world.StickMUD.client[key], true, key)
+    c.world.StickMUD.client[key] = false
+  end
+  c.connect()
+  c.receive("Char.Name", { name = "Rowena", fullname = "Rowena" })
+  c.receive("Room.Info", fixtures["Room.Info"])
+  open(c)
+  eq({ option(c, "titles on"), option(c, "show"), option(c, "map") }, {})
+  assert(option(c, "second on") and option(c, "theme day") and option(c, "open colors"))
+  for _, block in ipairs(options(c)) do
+    assert(block.text ~= "The game's window says how to turn it on.", "the hint of the map stands alone")
+  end
+  c.advance(60)
+  eq(tips(c), 0)
+  quiet(c)
+end)
+
 test("the text stops at its smallest and largest size", function()
   local c = scene.busy({ saved = { settings = { textSize = 24 } } })
   open(c)

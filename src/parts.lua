@@ -226,8 +226,7 @@ function parts.notice(def, declines)
     end) }
   end
   return { kind = "notice", buttons = buttons, text = "The hearts, colors and words of players come from StickMUD's "
-    .. "supporter service. To show them, MudForge asks whether StickMUD may connect to supporters.stickmud.com. "
-    .. "Choose Always Allow." }
+    .. "supporter service. " .. StickMUD.client.connects }
 end
 
 -- "tiers" says that the service has been turned on or off, which need not change the list.

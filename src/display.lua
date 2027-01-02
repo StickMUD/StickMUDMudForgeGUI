@@ -116,7 +116,7 @@ local function addList(blocks)
   end
   if not any then
     blocks[#blocks + 1] = { kind = "hint", text = tab == "links"
-      and "Your links can't be colored here, because MudForge did not say that it shows links."
+      and StickMUD.client.links
       or "The game has nothing to set here." }
   end
 end

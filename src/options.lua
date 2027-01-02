@@ -1,7 +1,7 @@
 -- The panel Settings: a button for each choice that the gui commands have too.
 local boards, bus, choices, panels, settings = StickMUD.boards, StickMUD.bus, StickMUD.choices, StickMUD.panels,
   StickMUD.settings
-local state, timers, typing = StickMUD.state, StickMUD.timers, StickMUD.typing
+local client, state, timers, typing = StickMUD.client, StickMUD.state, StickMUD.timers, StickMUD.typing
 
 local pages = { { "window", "Window" }, { "channels", "Channels" }, { "sound", "Sound" } }
 local smallest, largest = 11, 24
@@ -68,13 +68,19 @@ function fill.window(blocks)
   sizes[1].off, sizes[2].off = size <= smallest or nil, size >= largest or nil
   onOff(blocks, "times", "Time before each line of the chat")
   onOff(blocks, "second", "A second window of panels")
-  onOff(blocks, "titles", "Title bars of the windows", boards.titles)
-  add(blocks, { kind = "button", key = "show", text = "Show all windows", call = does(boards.showAll) })
+  if client.titleBars then
+    onOff(blocks, "titles", "Title bars of the windows", boards.titles)
+  end
+  if client.closes then
+    add(blocks, { kind = "button", key = "show", text = "Show all windows", call = does(boards.showAll) })
+  end
   add(blocks, { kind = "button", key = "open colors", text = "Colors of the game's text",
     call = does(function() panels.open("display", boards.current) end) })
-  add(blocks, { kind = "button", key = "map", text = "The map as a landscape",
-    call = does(function() StickMUD.map.help() end) })
-  add(blocks, { kind = "hint", text = "The game's window says how to turn it on." })
+  if client.landscape then
+    add(blocks, { kind = "button", key = "map", text = "The map as a landscape",
+      call = does(function() StickMUD.map.help() end) })
+    add(blocks, { kind = "hint", text = "The game's window says how to turn it on." })
+  end
 end
 
 -- A row for each of these, with its buttons. None shows as the one now, since the game does not tell what is on.
@@ -104,9 +110,7 @@ function fill.sound(blocks)
   addRows(blocks, choices.sounds())
   add(blocks, { kind = "button", key = "commands", text = "All the sound commands",
     call = does(typing.choose, "media") })
-  add(blocks, { kind = "hint",
-    text = "MudForge's own speaker icon turns all sound off at once. "
-      .. "What is playing is in its settings, under Audio." })
+  add(blocks, { kind = "hint", text = client.sound })
 end
 
 -- ---- The panel --------------------------------------------------------------------------------------------------
