@@ -3,3 +3,4 @@ window.mudforge = {
   onMessage(fn) { this.hear = fn; },
   send(event, data) { parent.panel.hear(frameElement.dataset.key, event, data); },
 };
+parent.panel.watch(window);

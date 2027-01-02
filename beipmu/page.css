@@ -14,8 +14,13 @@ iframe.panels, iframe.panels2 { flex: 3 1 0; min-height: 200px; }
 iframe.chat { flex: 2 1 0; min-height: 120px; }
 iframe.vitals { order: 1; height: 110px; }
 #tip { flex: none; margin: 0; padding: 6px 10px; background: var(--raised); border-bottom: 1px solid var(--line); }
+#says { flex: none; margin: 0; padding: 6px 10px; background: var(--raised); border-top: 1px solid var(--line); }
+#says:empty { display: none; }
+#line { flex: none; margin: 0; padding: 6px 10px; background: var(--raised); border-top: 1px solid var(--line); }
+#line input { box-sizing: border-box; width: 100%; padding: 4px 8px; font: 15px/1.4 Consolas, monospace; color: var(--ink); background: var(--field); border: 1px solid var(--or); border-radius: 4px; }
+#line input:read-only { color: var(--dim); border-color: var(--line); }
 .words { padding: 16px; }
 .words p { margin: 0 0 8px; }
 a { color: var(--or); }
 button { font: inherit; padding: 2px 10px; color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 4px; }
-button:focus-visible, a:focus-visible { outline: 2px solid var(--or); outline-offset: 1px; }
+button:focus-visible, a:focus-visible, #line input:focus-visible { outline: 2px solid var(--or); outline-offset: 1px; }

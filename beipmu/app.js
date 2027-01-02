@@ -1,15 +1,19 @@
 // Stands between BeipMU and the scripts in host.lua. Only this page can talk to BeipMU, and the windows are frames in it.
 import wasmoon from "wasmoon-lua5.1";
+import { commandLine } from "./line.js";
 
 // BeipMU hands on only the names that go on with a dot after one of these.
 const prefixes = ["Core", "Char", "Room", "Comm", "Game", "Group"];
 const client = window.chrome?.webview?.hostObjects?.client;
 const windows = document.getElementById("windows");
 const frames = new Map(), clocks = new Map();
-let beip = null;
+let beip = null, beipWhy = null, line = null;
 
 const problem = (text) => console.error(text);
-const tell = (what, ...args) => beip?.(what, ...args);
+function tell(what, ...args) {
+  beip?.(what, ...args);
+  if (what === "gmcp" || what === "connect" || what === "disconnect") line.look();
+}
 // BeipMU answers later, and refuses what can't go out without a connection.
 async function ask(name, ...args) {
   try {
@@ -55,7 +59,7 @@ const acts = {
   },
   send: (text) => void ask("Send", text, false),
   echo: (text) => void ask("Display", text),
-  prompt: (text) => void ask("Display", `Type this: ${text}`),
+  prompt: (text) => line.lead(text),
   problem,
   save: (name, text) => store.set(name, dress(name, text)),
   load: (name) => dress(name, store.get(name)),
@@ -99,7 +103,10 @@ const acts = {
 };
 
 // A click in a window waits until the scripts are free.
-window.panel = { hear: (key, event, data) => void setTimeout(tell, 0, "widget", key, event, JSON.stringify(data)) };
+window.panel = {
+  hear: (key, event, data) => void setTimeout(tell, 0, "widget", key, event, JSON.stringify(data)),
+  watch: (one) => line.watch(one),
+};
 
 // ---- The start ----------------------------------------------------------------------------------------------------
 
@@ -124,7 +131,7 @@ async function start() {
     await ask("SetOnGMCP", prefix, (name, text) => void setTimeout(tell, 0, "gmcp", String(name), String(text)));
   }
   const connected = await ask("IsConnected") === true;
-  beip = lua.ctx.beip;
+  [beip, beipWhy] = [lua.ctx.beip, lua.ctx.beipWhy];
   tell("start", connected ? 1 : 0);
   if (!frames.size) throw new Error("no window opened");
 }
@@ -144,11 +151,18 @@ function tip() {
   addEventListener("resize", wider);
 }
 
+// What the player typed, by way of the aliases that BeipMU has.
+function send(text) {
+  ask("Send", text, true);
+  ask("AddToInputHistory", text);
+}
+
 if (client) {
+  line = commandLine({ send, why: () => beipWhy ? beipWhy() : "The panels have not started." });
   tip();
   start().catch((error) => {
     problem(error?.stack || error);
-    beip = null;
+    beip = beipWhy = null;
     words("The panels could not start.", "Type gui on in the game to try again.");
   });
 } else {
