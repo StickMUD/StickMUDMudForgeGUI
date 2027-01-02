@@ -8,6 +8,9 @@ const client = window.chrome?.webview?.hostObjects?.client;
 const windows = document.getElementById("windows");
 const frames = new Map(), clocks = new Map();
 let beip = null, beipWhy = null, line = null;
+// BeipMU says that it is connected also while it tries to be, and sending GMCP then can take it down. So what the
+// scripts send waits until BeipMU reports the connection or the game is heard.
+let live = false, unsent = [];
 
 const problem = (text) => console.error(text);
 function tell(what, ...args) {
@@ -44,9 +47,12 @@ function words(...lines) {
   return box;
 }
 
-// The page around the windows has their colors.
+// The page around the windows has their colors. What isn't a table counts as nothing saved.
 function dress(name, text) {
-  if (name === "settings" && text) document.body.dataset.mode = JSON.parse(text).theme;
+  let saved = null;
+  try { saved = JSON.parse(text); } catch { /* Nothing saved, or not by this page. */ }
+  if (typeof saved !== "object" || !saved) return "";
+  if (name === "settings") document.body.dataset.mode = saved.theme;
   return text;
 }
 
@@ -54,6 +60,7 @@ function dress(name, text) {
 
 const acts = {
   gmcp(text) {
+    if (!live) return void unsent.push(text);
     const gap = text.indexOf(" ");
     ask("SendGMCP", gap < 0 ? text : text.slice(0, gap), gap < 0 ? "" : text.slice(gap + 1));
   },
@@ -74,6 +81,7 @@ const acts = {
     clocks.delete(key);
   },
   open(key, name, content) {
+    if (!frames.size) windows.replaceChildren();
     const frame = document.createElement("iframe");
     frame.className = name;
     frame.title = `StickMUD ${name}`;
@@ -125,10 +133,23 @@ async function start() {
   lua.doStringSync("hostJson = assert(loadstring(hostJsonText, '=json.lua'))() hostFiles = hostJson.decode(hostFilesText)");
   lua.doStringSync("assert(loadstring(hostFiles['host.lua'], '=host.lua'))()");
   // BeipMU's window waits for these, so the scripts work on a message after it has its answer.
-  await ask("SetOnConnect", () => void setTimeout(tell, 0, "connect"));
-  await ask("SetOnDisconnect", () => void setTimeout(tell, 0, "disconnect"));
+  // With each connection the scripts report anew, so what waited is not needed.
+  await ask("SetOnConnect", () => {
+    [live, unsent] = [true, []];
+    setTimeout(tell, 0, "connect");
+  });
+  await ask("SetOnDisconnect", () => {
+    [live, unsent] = [false, []];
+    setTimeout(tell, 0, "disconnect");
+  });
   for (const prefix of prefixes) {
-    await ask("SetOnGMCP", prefix, (name, text) => void setTimeout(tell, 0, "gmcp", String(name), String(text)));
+    await ask("SetOnGMCP", prefix, (name, text) => {
+      live = true;
+      setTimeout(() => {
+        for (const one of unsent.splice(0)) acts.gmcp(one);
+        tell("gmcp", String(name), String(text));
+      });
+    });
   }
   const connected = await ask("IsConnected") === true;
   [beip, beipWhy] = [lua.ctx.beip, lua.ctx.beipWhy];

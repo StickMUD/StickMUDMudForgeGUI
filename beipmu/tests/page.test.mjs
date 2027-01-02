@@ -47,6 +47,47 @@ together(() => {
     await until(async () => (await supports(tab)).length, 2);
   });
 
+  inTab("nothing is sent while BeipMU still tries to connect", { trying: true }, async (tab) => {
+    await shows(tab.frame("vitals"), "Waiting for the game");
+    await tab.page.waitForTimeout(500);
+    assert.deepEqual(await supports(tab), []);
+    await tab.signIn();
+    await shows(tab.frame("panels"), "Common shop");
+    await until(async () => (await supports(tab)).length, 1);
+    await tab.drop(true);
+    await tab.page.waitForTimeout(500);
+    await tab.signIn();
+    await until(async () => (await supports(tab)).length, 2);
+  });
+
+  inTab("a page that opens during a game reports once the game is heard", { connected: true }, async (tab) => {
+    await shows(tab.frame("vitals"), "Waiting for the game");
+    await tab.page.waitForTimeout(300);
+    assert.deepEqual(await supports(tab), []);
+    await tab.gmcp("Core.Ping", "");
+    await until(async () => (await supports(tab)).length, 1);
+  });
+
+  test("settings that can't be read count as none", { concurrency: true, timeout: 20000 }, async () => {
+    for (const saved of ["{", "null", "5"]) {
+      const tab = await open(browser, { server, saved });
+      await shows(tab.frame("vitals"), "Not connected");
+      assert.deepEqual(tab.problems, []);
+      await tab.close();
+    }
+  });
+
+  for (const [width, height, second] of [[373, 620, true], [280, 450, false]]) {
+    inTab(`the vitals stay in sight at ${width} by ${height}`, { width, height, saved: JSON.stringify({ second }) }, async (tab) => {
+      await shows(tab.frame("vitals"), "Not connected");
+      await tab.signIn();
+      await tab.frame("panels").locator("#app").click();
+      await tab.page.keyboard.type("look");
+      const [vitals, line] = await Promise.all(["iframe.vitals", "#line"].map((one) => tab.page.locator(one).boundingBox()));
+      assert.ok(vitals.y + vitals.height <= line.y && line.y + line.height <= height, JSON.stringify([vitals, line]));
+    });
+  }
+
   inTab("the choices stay", {}, async (tab) => {
     await shows(tab.frame("vitals"), "Not connected");
     await day(tab);
@@ -102,6 +143,12 @@ together(() => {
       assert.equal(await tab.page.locator("iframe").count(), 0);
       await tab.close();
     }
+  });
+
+  test("a page whose first script doesn't come has words", { concurrency: true, timeout: 20000 }, async () => {
+    const tab = await open(browser, { server, missing: "app.js" });
+    await shows(tab.page, "The panels are loading. If nothing else comes, type gui on in the game.");
+    await tab.close();
   });
 
   inTab("an ordinary browser gets an explanation", { beipmu: false }, async (tab) => {

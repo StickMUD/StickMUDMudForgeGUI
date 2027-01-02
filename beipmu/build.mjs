@@ -1,4 +1,6 @@
-// node beipmu/build.mjs [--release] writes dist/beipmu/, after tools/build.py. With --release also the zip of it.
+// node beipmu/build.mjs [--release] writes dist/beipmu/, after tools/build.py. With --release it runs that one itself, and
+// also makes the zip.
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -11,6 +13,7 @@ const plugin = path.join(root, "dist/plugin"), need = createRequire(import.meta.
 const read = (...parts) => fs.readFileSync(path.join(...parts), "utf8");
 const version = read(here, "VERSION").trim();
 if (!/^\d+$/.test(version)) throw new Error("beipmu/VERSION must be a whole number.");
+if (process.argv.includes("--release")) execFileSync("python3", [path.join(root, "tools/build.py")], { stdio: "inherit" });
 if (!fs.existsSync(path.join(plugin, "main.lua"))) throw new Error("Run python3 tools/build.py first.");
 
 const files = {};

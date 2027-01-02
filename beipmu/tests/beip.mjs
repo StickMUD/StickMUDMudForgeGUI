@@ -23,10 +23,10 @@ export async function serve() {
 }
 
 // What BeipMU gives the page, in the page itself. It hands on only the names with a dot after one that was asked for.
-function standIn(connected) {
+function standIn([connected, trying]) {
   if (window !== top) return;
   const hooks = new Map();
-  const beip = { connected, calls: [], onConnect: null, onDrop: null,
+  const beip = { connected, trying, calls: [], onConnect: null, onDrop: null,
     hand(name, text) {
       for (const [prefix, fn] of hooks) if (name.toLowerCase().startsWith(`${prefix.toLowerCase()}.`)) fn(name, text);
     } };
@@ -34,22 +34,24 @@ function standIn(connected) {
   const client = {
     Send: note("Send"), Display: note("Display"), AddToInputHistory: note("AddToInputHistory"),
     SendGMCP: async (...args) => {
+      // The real one goes down here.
+      if (beip.trying) throw new Error("BeipMU sent without a connection");
       if (!beip.connected) throw new Error("not connected");
       beip.calls.push(["SendGMCP", ...args]);
     },
     SetOnGMCP: async (prefix, fn) => { hooks.set(prefix, fn); },
     SetOnConnect: async (fn) => { beip.onConnect = fn; },
     SetOnDisconnect: async (fn) => { beip.onDrop = fn; },
-    IsConnected: async () => beip.connected,
+    IsConnected: async () => beip.connected || beip.trying,
   };
   window.beip = beip;
   window.chrome = window.chrome || {};
   window.chrome.webview = { hostObjects: { client } };
 }
 
-// Options: server, context (a new one by default), width, beipmu (false for an ordinary browser), connected, missing (a file), web (let the page reach the web).
+// Options: server, context (a new one by default), width, beipmu (false for an ordinary browser), connected, trying (BeipMU still tries to connect, and says it is connected), saved (the settings), missing (a file), web (let the page reach the web).
 export async function open(browser, options) {
-  const context = options.context || await browser.newContext({ viewport: { width: options.width || 560, height: 900 } });
+  const context = options.context || await browser.newContext({ viewport: { width: options.width || 560, height: options.height || 900 } });
   const page = await context.newPage();
   const problems = [];
   page.on("pageerror", (error) => problems.push(`error: ${error.message}`));
@@ -60,14 +62,17 @@ export async function open(browser, options) {
       headers: { "Access-Control-Allow-Origin": "*" }, body: route.request().url().includes("supporters.") ? "{}"
         : '<svg xmlns="http://www.w3.org/2000/svg"/>' }));
   if (options.missing) await page.route(`**/${options.missing}`, (route) => route.fulfill({ status: 404, body: "" }));
-  if (options.beipmu !== false) await page.addInitScript(standIn, options.connected || false);
+  if (options.beipmu !== false) await page.addInitScript(standIn, [options.connected || false, options.trying || false]);
+  if (options.saved) await page.addInitScript((text) => {
+    if (window === top) localStorage.setItem("stickmud-beipmu.settings", text);
+  }, options.saved);
   const tab = {
     page, context, problems,
     frame: (name) => page.frameLocator(`iframe[title="StickMUD ${name}"]`),
     calls: (name) => page.evaluate((wanted) => beip.calls.filter(([one]) => one === wanted).map(([, ...args]) => args), name),
     gmcp: (name, data) => page.evaluate(([one, text]) => beip.hand(one, text), [name, JSON.stringify(data)]),
-    connect: () => page.evaluate(() => { beip.connected = true; beip.onConnect(); }),
-    drop: () => page.evaluate(() => { beip.connected = false; beip.onDrop(); }),
+    connect: () => page.evaluate(() => { [beip.connected, beip.trying] = [true, false]; beip.onConnect(); }),
+    drop: (trying = false) => page.evaluate((more) => { [beip.connected, beip.trying] = [false, more]; beip.onDrop(); }, trying),
     async signIn() {
       await tab.connect();
       await tab.gmcp("Char.Name", { name: "Rowena", fullname: "Rowena" });

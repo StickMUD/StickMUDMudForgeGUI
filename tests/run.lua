@@ -25,6 +25,7 @@ local leftOut = onBeipmu and {
   ["a click takes the moment away, and the next one comes"] = announce,
   ["no more than five moments wait"] = announce,
   ["a moment shows in a window that is open, and is said also when none is"] = announce,
+  ["the texts about MudForge are the ones its players know"] = "BeipMU has texts of its own",
   ["a way to support the game puts its link in the game's window"] = "BeipMU's links are plain addresses",
 } or {}
 local left = 0
@@ -2114,6 +2115,23 @@ test("each kind of sound has its buttons", function()
   end
   eq(options(c)[#options(c)].text, c.world.StickMUD.client.sound)
   quiet(c)
+end)
+
+test("a hunt's target with an area shows in Events", function()
+  local c = scene.signIn()
+  c.say("panels", "tab", { id = "events" })
+  c.receive("Game.Events.Start", { type = 1, end_time = os.time() + 3000, start_time = os.time() - 10, name = "Solo Hunt", id = "SOLOHUNT" })
+  c.receive("Game.Events.Target", fixtures["Game.Events.Target"])
+  c.advance(0)
+  assert(show(c.last("panels", "view", "events")):find("Black leather belt", 1, true))
+  quiet(c)
+end)
+
+test("the texts about MudForge are the ones its players know", function()
+  local told = scene.signIn().world.StickMUD.client
+  eq(told.connects, "To show them, MudForge asks whether StickMUD may connect to supporters.stickmud.com. Choose Always Allow.")
+  eq(told.links, "Your links can't be colored here, because MudForge did not say that it shows links.")
+  eq(told.sound, "MudForge's own speaker icon turns all sound off at once. What is playing is in its settings, under Audio.")
 end)
 
 test("without a player nothing is sent, and the panel claims nothing", function()

@@ -55,6 +55,11 @@ function debugc(text)
   log(text, "warn")
 end
 
+-- No text that is entered here is split into more than one command.
+function getCommandSeparator()
+  return ""
+end
+
 function getConfig()
   return true
 end

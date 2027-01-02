@@ -7,11 +7,11 @@ body {
 }
 body[data-mode=day] { --field: #e7e9e6; --raised: #f2f3f1; --ink: #191a1d; --dim: #4b4e55; --line: #bcc1bb; --or: #7a5810; }
 [hidden] { display: none !important; }
-#windows { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#windows { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
 iframe { display: block; flex: none; width: 100%; border: 0; }
 iframe + iframe { border-top: 1px solid var(--line); }
-iframe.panels, iframe.panels2 { flex: 3 1 0; min-height: 200px; }
-iframe.chat { flex: 2 1 0; min-height: 120px; }
+iframe.panels, iframe.panels2 { flex: 3 1 0; min-height: 110px; }
+iframe.chat { flex: 2 1 0; min-height: 80px; }
 iframe.vitals { order: 1; height: 110px; }
 #tip { flex: none; margin: 0; padding: 6px 10px; background: var(--raised); border-bottom: 1px solid var(--line); }
 #says { flex: none; margin: 0; padding: 6px 10px; background: var(--raised); border-top: 1px solid var(--line); }
