@@ -50,12 +50,14 @@ together(() => {
   inTab("nothing is sent while BeipMU still tries to connect", { trying: true }, async (tab) => {
     await shows(tab.frame("vitals"), "Waiting for the game");
     await tab.page.waitForTimeout(500);
-    assert.deepEqual(await supports(tab), []);
+    assert.deepEqual(await tab.calls("SendGMCP"), []);
     await tab.signIn();
     await shows(tab.frame("panels"), "Common shop");
     await until(async () => (await supports(tab)).length, 1);
     await tab.drop(true);
+    const before = (await tab.calls("SendGMCP")).length;
     await tab.page.waitForTimeout(500);
+    assert.equal((await tab.calls("SendGMCP")).length, before);
     await tab.signIn();
     await until(async () => (await supports(tab)).length, 2);
   });
@@ -63,7 +65,7 @@ together(() => {
   inTab("a page that opens during a game reports once the game is heard", { connected: true }, async (tab) => {
     await shows(tab.frame("vitals"), "Waiting for the game");
     await tab.page.waitForTimeout(300);
-    assert.deepEqual(await supports(tab), []);
+    assert.deepEqual(await tab.calls("SendGMCP"), []);
     await tab.gmcp("Core.Ping", "");
     await until(async () => (await supports(tab)).length, 1);
   });

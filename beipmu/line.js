@@ -46,7 +46,7 @@ export function commandLine({ send, why }) {
     if (event.target === input) {
       // Before the key does something, as the connection may have gone.
       may();
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.isComposing) {
         input.value = "";
         close();
       }

@@ -138,6 +138,9 @@ together(() => {
     await tab.page.keyboard.type("look");
     await leave();
     assert.deepEqual([await line(tab).isVisible(), await text(tab)], [true, "look"]);
+    // This one ends the choice of a letter in an input method.
+    await act(tab, "key", { key: "Escape", isComposing: true });
+    assert.equal(await text(tab), "look");
     await press(tab, "Escape");
     await closed(tab);
     assert.equal(await text(tab), "");
